@@ -111,6 +111,49 @@
         "required" : [ "movedTransactions", "recategorizedTransactions" ],
         "type" : "object"
       },
+      "CalendarOverview" : {
+        "properties" : {
+          "currencies" : {
+            "description" : "Currencies of the selected accounts, most used first",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "currency" : {
+            "example" : "RON",
+            "type" : "string"
+          },
+          "firstDay" : {
+            "description" : "Day of the first transaction; absent when there is none",
+            "format" : "date",
+            "type" : "string"
+          },
+          "lastDay" : {
+            "description" : "Day of the last transaction; absent when there is none",
+            "format" : "date",
+            "type" : "string"
+          },
+          "payDays" : {
+            "description" : "Days of the month pay periods start on; empty = calendar months",
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          },
+          "suggestedPayDays" : {
+            "description" : "Days confirmed monthly income arrives on that are not pay days yet: a suggestion only",
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "currencies", "currency", "payDays", "suggestedPayDays" ],
+        "type" : "object"
+      },
       "Category" : {
         "properties" : {
           "code" : {
@@ -1267,6 +1310,111 @@
         "required" : [ "name", "parserId", "reason", "score" ],
         "type" : "object"
       },
+      "PayDays" : {
+        "properties" : {
+          "days" : {
+            "description" : "Days of the month, 1–31; a day past a month's end means its last day; empty = calendar months",
+            "items" : {
+              "format" : "int32",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "days" ],
+        "type" : "object"
+      },
+      "PeriodCategory" : {
+        "properties" : {
+          "categoryId" : {
+            "description" : "Absent for uncategorized spending",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "spentMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "name", "spentMinor" ],
+        "type" : "object"
+      },
+      "PeriodStats" : {
+        "properties" : {
+          "categories" : {
+            "description" : "The largest spending categories, largest first",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodCategory"
+            },
+            "type" : "array"
+          },
+          "currency" : {
+            "example" : "RON",
+            "type" : "string"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "incomeMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "leftMinor" : {
+            "description" : "Income less spending; may be negative",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "recurringMinor" : {
+            "description" : "Spent on confirmed or ended recurring payments",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "restCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "restMinor" : {
+            "description" : "Spent in the categories not listed",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "spentMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "to" : {
+            "description" : "Last day, included",
+            "format" : "date",
+            "type" : "string"
+          },
+          "transfersInMinor" : {
+            "description" : "Arrived from the user's own accounts; not income",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "transfersOutMinor" : {
+            "description" : "Sent to the user's own accounts; not spending",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "unidentifiedInMinor" : {
+            "description" : "Money in without a category: not part of the income",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "variableMinor" : {
+            "description" : "The rest of the spending",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "categories", "currency", "from", "incomeMinor", "leftMinor", "recurringMinor", "restCount", "restMinor", "spentMinor", "to", "transfersInMinor", "transfersOutMinor", "unidentifiedInMinor", "variableMinor" ],
+        "type" : "object"
+      },
       "RecurringAmount" : {
         "properties" : {
           "amountMinor" : {
@@ -2331,6 +2479,130 @@
           }
         },
         "tags" : [ "accounts" ]
+      }
+    },
+    "/api/calendar" : {
+      "get" : {
+        "operationId" : "calendar_1",
+        "parameters" : [ {
+          "description" : "ISO currency; absent = the main currency of the accounts (most transactions)",
+          "in" : "query",
+          "name" : "currency",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Account ids to include (accounts filter); absent = all accounts",
+          "in" : "query",
+          "name" : "accounts",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CalendarOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "calendar" ]
+      }
+    },
+    "/api/calendar/pay-days" : {
+      "put" : {
+        "operationId" : "setPayDays",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayDays"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PayDays"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "calendar" ]
+      }
+    },
+    "/api/calendar/stats" : {
+      "get" : {
+        "operationId" : "stats",
+        "parameters" : [ {
+          "description" : "First day, YYYY-MM-DD",
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Last day (included); a range is at most 366 days",
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "ISO currency; absent = the main currency of the accounts (most transactions)",
+          "in" : "query",
+          "name" : "currency",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Account ids to include (accounts filter); absent = all accounts",
+          "in" : "query",
+          "name" : "accounts",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PeriodStats"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "calendar" ]
       }
     },
     "/api/categories" : {
@@ -3591,6 +3863,24 @@
           "schema" : {
             "format" : "int64",
             "type" : "integer"
+          }
+        }, {
+          "description" : "true: only transfers between the user's own accounts",
+          "in" : "query",
+          "name" : "transfers",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Only money out, or only money in",
+          "in" : "query",
+          "name" : "direction",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "OUT", "IN" ],
+            "type" : "string"
           }
         } ],
         "responses" : {

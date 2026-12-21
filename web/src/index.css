@@ -17,6 +17,7 @@
   --color-bar-track: #eaf1fb;
   --color-bar-neutral: #898781;
   --color-accent-ink: #1a5db0;
+  --color-focus: #eef3f9;
   --color-transfer: #6a45b8;
   --color-transfer-track: #f1ecfb;
   --color-good: #006300;
@@ -43,6 +44,7 @@
   --color-bar-track: #1f2a38;
   --color-bar-neutral: #898781;
   --color-accent-ink: #7fb4f2;
+  --color-focus: #161c24;
   --color-transfer: #b8a1f2;
   --color-transfer-track: #2a2340;
   --color-good: #0ca30c;
@@ -66,7 +68,8 @@
     --color-bar-track: #1f2a38;
     --color-bar-neutral: #898781;
     --color-accent-ink: #7fb4f2;
-    --color-transfer: #b8a1f2;
+    --color-focus: #161c24;
+  --color-transfer: #b8a1f2;
   --color-transfer-track: #2a2340;
   --color-good: #0ca30c;
     --color-bad: #e36868;

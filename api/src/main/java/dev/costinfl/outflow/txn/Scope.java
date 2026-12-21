@@ -16,12 +16,25 @@ public final class Scope {
     /** Income: transactions in INCOME categories. Uncategorized money in is not income until identified. */
     public static final String INCOME = "(c.kind = 'INCOME')";
 
+    /** Money in that nothing says what it is yet: not income, but worth saying it is there. */
+    public static final String UNIDENTIFIED_IN = "(t.category_id IS NULL AND t.amount_minor > 0)";
+
     /**
      * A charge of a recurring payment the user confirmed or ended (DESIGN: Detail screens, "recurring payments inside
      * it listed first, separately from variable spending"). Proposed ones are still guesses.
      */
     public static final String RECURRING =
             "(t.subscription_id IS NOT NULL AND t.subscription_id IN (SELECT s.id FROM subscription s WHERE s.state IN ('CONFIRMED', 'ENDED')))";
+
+    /**
+     * Money moved between the user's own accounts: both sides found, or the other account recognised by its IBAN.
+     * It is neither spending nor income.
+     */
+    public static final String OWN_TRANSFER = "(t.transfer_state IS NOT NULL)";
+
+    /** Money out, and money in, by the bank's own sign. */
+    public static final String OUT = "(t.amount_minor < 0)";
+    public static final String IN = "(t.amount_minor > 0)";
 
     /**
      * Reviewed (DESIGN: accuracy = share of spend "categorized and reviewed"): the category is the user's own (set by

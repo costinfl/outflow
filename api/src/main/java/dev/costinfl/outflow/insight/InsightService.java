@@ -8,11 +8,13 @@ import dev.costinfl.outflow.recurring.Cadence;
 import dev.costinfl.outflow.recurring.RecurringOverview;
 import dev.costinfl.outflow.recurring.RecurringService;
 import dev.costinfl.outflow.txn.Currencies;
+import dev.costinfl.outflow.txn.DateRange;
 import dev.costinfl.outflow.txn.Period;
 import dev.costinfl.outflow.txn.Scope;
 import dev.costinfl.outflow.txn.Slice;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -125,8 +127,8 @@ public class InsightService {
         int withData = (int) available.stream().filter(period::contains).count();
         int perMonthDivisor = Math.max(1, withData);
 
-        long spent = sum(Scope.SPEND, period, slice, "-" + Scope.MINE);
-        long income = sum(Scope.INCOME, period, slice, Scope.MINE);
+        long spent = sum(Scope.SPEND, period.range(), slice, "-" + Scope.MINE);
+        long income = sum(Scope.INCOME, period.range(), slice, Scope.MINE);
         long spentPerMonth = divide(spent, perMonthDivisor);
 
         var baseline = new ArrayList<YearMonth>();
@@ -136,13 +138,13 @@ public class InsightService {
             }
         }
         Long average = baseline.isEmpty() ? null
-                : divide(baseline.stream().mapToLong(m -> sum(Scope.SPEND, Period.month(m), slice, "-" + Scope.MINE)).sum(),
+                : divide(baseline.stream().mapToLong(m -> sum(Scope.SPEND, Period.month(m).range(), slice, "-" + Scope.MINE)).sum(),
                         baseline.size());
 
-        var byCategory = spendByCategory(period, slice);
+        var byCategory = spendByCategory(period.range(), slice);
         var usual = new HashMap<Long, Long>(); // category id (0 = uncategorized) → summed over baseline
         for (YearMonth m : baseline) {
-            spendByCategory(Period.month(m), slice).forEach(r -> usual.merge(key(r.categoryId()), r.spentMinor(), Long::sum));
+            spendByCategory(Period.month(m).range(), slice).forEach(r -> usual.merge(key(r.categoryId()), r.spentMinor(), Long::sum));
         }
         var ranked = byCategory.stream()
                 .sorted(Comparator.comparingLong(CategorySpend::spentMinor).reversed().thenComparing(CategorySpend::name))
@@ -210,19 +212,47 @@ public class InsightService {
     static final int INSIGHT_PCT = 25;
     static final int INSIGHT_UNITS = 100;
 
-    private long sum(String scope, Period period, Slice slice, String expression) {
-        return jdbc.queryForObject("SELECT coalesce(sum(" + expression + "), 0)" + FROM + "WHERE " + scope + " AND "
-                + Scope.PERIOD + " AND " + Scope.SLICE, Long.class, slice.args(period.from(), period.toExclusive()));
+    /** First to last day with a transaction; empty when there is none. */
+    public Optional<DateRange> reach(Slice slice) {
+        return jdbc.query("SELECT min(t.booking_date), max(t.booking_date) FROM transaction t WHERE " + Scope.SLICE
+                        + " AND t.superseded_by IS NULL",
+                (rs, i) -> {
+                    var first = rs.getObject(1, LocalDate.class);
+                    return first == null ? Optional.<DateRange>empty()
+                            : Optional.of(new DateRange(first, rs.getObject(2, LocalDate.class).plusDays(1)));
+                }, slice.args()).getFirst();
     }
 
-    private List<CategorySpend> spendByCategory(Period period, Slice slice) {
+    /** The calendar's panel for any run of days: the home screen's figures, plus money moved between own accounts. */
+    public PeriodStats stats(DateRange range, Slice slice) {
+        long spent = sum(Scope.SPEND, range, slice, "-" + Scope.MINE);
+        long income = sum(Scope.INCOME, range, slice, Scope.MINE);
+        long recurringSpent = sum(Scope.SPEND + " AND " + Scope.RECURRING, range, slice, "-" + Scope.MINE);
+        var ranked = spendByCategory(range, slice).stream()
+                .sorted(Comparator.comparingLong(CategorySpend::spentMinor).reversed().thenComparing(CategorySpend::name))
+                .map(c -> new PeriodStats.PeriodCategory(c.categoryId(), c.name(), c.spentMinor())).toList();
+        var rest = ranked.stream().skip(TOP).toList();
+        return new PeriodStats(range.from(), range.to(), slice.currency(), spent, income, income - spent,
+                sum(Scope.UNIDENTIFIED_IN, range, slice, Scope.MINE), recurringSpent, spent - recurringSpent,
+                sum(Scope.OWN_TRANSFER + " AND " + Scope.OUT, range, slice, "-" + Scope.MINE),
+                sum(Scope.OWN_TRANSFER + " AND " + Scope.IN, range, slice, Scope.MINE),
+                ranked.stream().limit(TOP).toList(),
+                rest.stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum(), rest.size());
+    }
+
+    private long sum(String scope, DateRange range, Slice slice, String expression) {
+        return jdbc.queryForObject("SELECT coalesce(sum(" + expression + "), 0)" + FROM + "WHERE " + scope + " AND "
+                + Scope.PERIOD + " AND " + Scope.SLICE, Long.class, slice.args(range.from(), range.toExclusive()));
+    }
+
+    private List<CategorySpend> spendByCategory(DateRange range, Slice slice) {
         return jdbc.query("SELECT t.category_id, c.code, c.name, sum(-" + Scope.MINE + ") AS spent, count(*) AS n" + FROM
                         + "WHERE " + Scope.SPEND + " AND " + Scope.PERIOD + " AND " + Scope.SLICE + " "
                         + "GROUP BY t.category_id, c.code, c.name",
                 (rs, i) -> new CategorySpend((Long) rs.getObject(1), rs.getString(2),
                         Objects.requireNonNullElse(rs.getString(3), "Uncategorized"), rs.getLong(4), 0, 0, null,
                         rs.getInt(5)),
-                slice.args(period.from(), period.toExclusive()));
+                slice.args(range.from(), range.toExclusive()));
     }
 
     private static long key(Long categoryId) {

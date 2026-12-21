@@ -36,6 +36,54 @@ export interface paths {
         patch: operations["update"];
         trace?: never;
     };
+    "/api/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calendar_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar/pay-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setPayDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -715,6 +763,26 @@ export interface components {
             /** Format: int32 */
             recategorizedTransactions: number;
         };
+        CalendarOverview: {
+            /** @description Currencies of the selected accounts, most used first */
+            currencies: string[];
+            /** @example RON */
+            currency: string;
+            /**
+             * Format: date
+             * @description Day of the first transaction; absent when there is none
+             */
+            firstDay?: string;
+            /**
+             * Format: date
+             * @description Day of the last transaction; absent when there is none
+             */
+            lastDay?: string;
+            /** @description Days of the month pay periods start on; empty = calendar months */
+            payDays: number[];
+            /** @description Days confirmed monthly income arrives on that are not pay days yet: a suggestion only */
+            suggestedPayDays: number[];
+        };
         Category: {
             /** @example GROCERIES */
             code: string;
@@ -1341,6 +1409,74 @@ export interface components {
              * @description 0..1
              */
             score: number;
+        };
+        PayDays: {
+            /** @description Days of the month, 1–31; a day past a month's end means its last day; empty = calendar months */
+            days: number[];
+        };
+        PeriodCategory: {
+            /**
+             * Format: int64
+             * @description Absent for uncategorized spending
+             */
+            categoryId?: number;
+            name: string;
+            /** Format: int64 */
+            spentMinor: number;
+        };
+        PeriodStats: {
+            /** @description The largest spending categories, largest first */
+            categories: components["schemas"]["PeriodCategory"][];
+            /** @example RON */
+            currency: string;
+            /** Format: date */
+            from: string;
+            /** Format: int64 */
+            incomeMinor: number;
+            /**
+             * Format: int64
+             * @description Income less spending; may be negative
+             */
+            leftMinor: number;
+            /**
+             * Format: int64
+             * @description Spent on confirmed or ended recurring payments
+             */
+            recurringMinor: number;
+            /** Format: int32 */
+            restCount: number;
+            /**
+             * Format: int64
+             * @description Spent in the categories not listed
+             */
+            restMinor: number;
+            /** Format: int64 */
+            spentMinor: number;
+            /**
+             * Format: date
+             * @description Last day, included
+             */
+            to: string;
+            /**
+             * Format: int64
+             * @description Arrived from the user's own accounts; not income
+             */
+            transfersInMinor: number;
+            /**
+             * Format: int64
+             * @description Sent to the user's own accounts; not spending
+             */
+            transfersOutMinor: number;
+            /**
+             * Format: int64
+             * @description Money in without a category: not part of the income
+             */
+            unidentifiedInMinor: number;
+            /**
+             * Format: int64
+             * @description The rest of the spending
+             */
+            variableMinor: number;
         };
         RecurringAmount: {
             /** Format: int64 */
@@ -1993,6 +2129,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Account"];
+                };
+            };
+        };
+    };
+    calendar_1: {
+        parameters: {
+            query?: {
+                /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
+                currency?: string;
+                /** @description Account ids to include (accounts filter); absent = all accounts */
+                accounts?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarOverview"];
+                };
+            };
+        };
+    };
+    setPayDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDays"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayDays"];
+                };
+            };
+        };
+    };
+    stats: {
+        parameters: {
+            query: {
+                /** @description First day, YYYY-MM-DD */
+                from: string;
+                /** @description Last day (included); a range is at most 366 days */
+                to: string;
+                /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
+                currency?: string;
+                /** @description Account ids to include (accounts filter); absent = all accounts */
+                accounts?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodStats"];
                 };
             };
         };
@@ -2930,6 +3144,10 @@ export interface operations {
                 recurring?: boolean;
                 /** @description Only the charges of this recurring payment */
                 subscription?: number;
+                /** @description true: only transfers between the user's own accounts */
+                transfers?: boolean;
+                /** @description Only money out, or only money in */
+                direction?: "OUT" | "IN";
             };
             header?: never;
             path?: never;

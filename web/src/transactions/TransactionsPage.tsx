@@ -36,6 +36,8 @@ function PeriodTransactions() {
   const merchant = params.get('merchant')
   const recurring = params.get('recurring')
   const subscription = params.get('subscription')
+  const transfers = params.get('transfers') === '1'
+  const direction = params.get('direction') === 'OUT' ? 'OUT' : params.get('direction') === 'IN' ? 'IN' : null
   const q = params.get('q') ?? ''
   const accountIds = parseAccounts(params.get('accounts'))
   const currency = parseCurrency(params.get('currency'))
@@ -57,6 +59,8 @@ function PeriodTransactions() {
           ...(merchant ? { merchant: Number(merchant) } : {}),
           ...(recurring === 'true' || recurring === 'false' ? { recurring: recurring === 'true' } : {}),
           ...(subscription ? { subscription: Number(subscription) } : {}),
+          ...(transfers ? { transfers } : {}),
+          ...(direction ? { direction } : {}),
           ...(q ? { q } : {}),
           ...(accountIds.length > 0 ? { accounts: accountIds } : {}),
           ...(currency ? { currency } : {}),
@@ -88,6 +92,8 @@ function PeriodTransactions() {
     const name = state.kind === 'ok' ? state.data.items[0]?.merchantName : undefined
     chips.push({ label: name ? `${name} (recurring)` : 'One recurring payment', keys: ['subscription'] })
   }
+  if (transfers) chips.push({ label: 'Between my accounts', keys: ['transfers'] })
+  if (direction) chips.push({ label: direction === 'OUT' ? 'Money out' : 'Money in', keys: ['direction'] })
   if (currency) chips.push({ label: currency, keys: ['currency'] })
   if (months === 3) chips.push({ label: '3 months', keys: ['months'] })
   if (q) chips.push({ label: `“${q}”`, keys: ['q'] })
@@ -103,7 +109,7 @@ function PeriodTransactions() {
           {range ? formatDayRange(range.from, range.to) : months === 3 ? formatMonthRange(addMonths(month, -2), month) : formatMonth(month)}
         </h1>
         <Link
-          to={range ? withFilters(`/calendar?day=${range.from}`, { period: false }) : `/?month=${month}${accountIds.length > 0 ? `&accounts=${accountIds.join(',')}` : ''}${currency ? `&currency=${currency}` : ''}${months === 3 ? '&months=3' : ''}`}
+          to={range ? withFilters(range.from === range.to ? `/calendar?day=${range.from}` : `/calendar?on=${range.from}`, { period: false }) : `/?month=${month}${accountIds.length > 0 ? `&accounts=${accountIds.join(',')}` : ''}${currency ? `&currency=${currency}` : ''}${months === 3 ? '&months=3' : ''}`}
           className="text-sm text-bar underline"
         >
           {range ? 'Calendar' : 'Overview'}

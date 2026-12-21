@@ -65,6 +65,10 @@ public class TransactionQueries {
             where.append(" AND t.subscription_id = ?");
             args.add(id);
         });
+        if (f.transfers()) {
+            where.append(" AND " + Scope.OWN_TRANSFER);
+        }
+        f.direction().ifPresent(d -> where.append(" AND ").append(d == TransactionFilter.Direction.OUT ? Scope.OUT : Scope.IN));
         f.search().ifPresent(q -> {
             var amount = amountMinor(q);
             if (amount.isPresent()) {

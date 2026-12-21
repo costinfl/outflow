@@ -16,6 +16,8 @@ import java.util.Optional;
  * @param slice         currency and accounts (the home accounts filter)
  * @param recurring     only charges of confirmed or ended recurring payments (true), or only the rest (false)
  * @param subscription  only the charges of this recurring payment
+ * @param transfers     only transfers between the user's own accounts
+ * @param direction     only money out, or only money in
  */
 public record TransactionFilter(
         DateRange range,
@@ -26,9 +28,13 @@ public record TransactionFilter(
         Optional<Long> merchant,
         Optional<String> search,
         Optional<Boolean> recurring,
-        Optional<Long> subscription) {
+        Optional<Long> subscription,
+        boolean transfers,
+        Optional<Direction> direction) {
 
     public enum Kind { SPEND, INCOME }
+
+    public enum Direction { OUT, IN }
 
     public static TransactionFilter month(YearMonth month, String currency) {
         return month(month, Slice.all(currency));
@@ -40,7 +46,7 @@ public record TransactionFilter(
 
     public static TransactionFilter in(DateRange range, Slice slice) {
         return new TransactionFilter(range, slice, Optional.empty(), Optional.empty(), false,
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false, Optional.empty());
     }
 
     public String currency() {
@@ -49,46 +55,56 @@ public record TransactionFilter(
 
     public TransactionFilter spend() {
         return new TransactionFilter(range, slice, Optional.of(Kind.SPEND), category, uncategorized, merchant, search,
-                recurring, subscription);
+                recurring, subscription, transfers, direction);
     }
 
     public TransactionFilter income() {
         return new TransactionFilter(range, slice, Optional.of(Kind.INCOME), category, uncategorized, merchant, search,
-                recurring, subscription);
+                recurring, subscription, transfers, direction);
     }
 
     public TransactionFilter inCategory(long categoryId) {
         return new TransactionFilter(range, slice, kind, Optional.of(categoryId), false, merchant, search, recurring,
-                subscription);
+                subscription, transfers, direction);
     }
 
     public TransactionFilter uncategorizedOnly() {
         return new TransactionFilter(range, slice, kind, Optional.empty(), true, merchant, search, recurring,
-                subscription);
+                subscription, transfers, direction);
     }
 
     public TransactionFilter atMerchant(long merchantId) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, Optional.of(merchantId), search,
-                recurring, subscription);
+                recurring, subscription, transfers, direction);
     }
 
     public TransactionFilter inAccounts(List<Long> accounts) {
         return new TransactionFilter(range, new Slice(slice.currency(), accounts), kind, category, uncategorized,
-                merchant, search, recurring, subscription);
+                merchant, search, recurring, subscription, transfers, direction);
     }
 
     public TransactionFilter matching(String text) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant,
-                Optional.ofNullable(text).map(String::strip).filter(s -> !s.isEmpty()), recurring, subscription);
+                Optional.ofNullable(text).map(String::strip).filter(s -> !s.isEmpty()), recurring, subscription, transfers, direction);
     }
 
     public TransactionFilter recurringOnly(boolean recurring) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search,
-                Optional.of(recurring), subscription);
+                Optional.of(recurring), subscription, transfers, direction);
     }
 
     public TransactionFilter ofSubscription(long subscriptionId) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search, recurring,
-                Optional.of(subscriptionId));
+                Optional.of(subscriptionId), transfers, direction);
+    }
+
+    public TransactionFilter ownTransfers() {
+        return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search, recurring,
+                subscription, true, direction);
+    }
+
+    public TransactionFilter going(Direction direction) {
+        return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search, recurring,
+                subscription, transfers, Optional.of(direction));
     }
 }

@@ -67,7 +67,11 @@ public class TransactionController {
             @Parameter(description = "true: only charges of confirmed or ended recurring payments; false: only the rest")
             @RequestParam(required = false) Boolean recurring,
             @Parameter(description = "Only the charges of this recurring payment")
-            @RequestParam(required = false) Long subscription) {
+            @RequestParam(required = false) Long subscription,
+            @Parameter(description = "true: only transfers between the user's own accounts")
+            @RequestParam(defaultValue = "false") boolean transfers,
+            @Parameter(description = "Only money out, or only money in")
+            @RequestParam(required = false) TransactionFilter.Direction direction) {
         Slice slice;
         try {
             slice = currencies.slice(currency, accounts);
@@ -86,6 +90,8 @@ public class TransactionController {
         if (merchant != null) f = f.atMerchant(merchant);
         if (recurring != null) f = f.recurringOnly(recurring);
         if (subscription != null) f = f.ofSubscription(subscription);
+        if (transfers) f = f.ownTransfers();
+        if (direction != null) f = f.going(direction);
         var items = transactions.list(f);
         // The same as Scope.MINE: a shared expense counts with the user's share only, as in every figure.
         long sum = items.stream().mapToLong(t -> t.amountMinor() + t.sharedMinor() - t.repaidMinor()).sum();

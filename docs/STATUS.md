@@ -5,8 +5,8 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP8.1** — date ranges and the calendar page |
-| Next | **CP8.2** — pay periods and the statistics panel (then CP8.3 marks, CP8.4 upcoming payments) |
+| Last completed | **CP8.2** — pay periods and the statistics panel |
+| Next | **CP8.3** — marks: "mark all similar", Family (then CP8.4 upcoming payments) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M8 — calendar view (approved plan)
@@ -17,12 +17,30 @@ changes no total; "mark all similar" means the same merchant or person; expected
 count in totals.
 
 - CP8.1 date ranges and the calendar page (done).
-- CP8.2 pay days (V23), the period in focus and its statistics panel, each figure equal to its drill-through.
+- CP8.2 pay days (V23), the period in focus and its statistics panel, each figure equal to its drill-through (done).
 - CP8.3 marks (V24): colour and icon per merchant or per transaction, "Family" predefined, undo.
 - CP8.4 upcoming payments from confirmed recurring ones.
 
-Known limit to state in the app (CP8.2): pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
+Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
 the 24th falls in the earlier period; a picked range covers it.
+
+## CP8.2 — done
+
+519 backend tests green (9 new), 39 web (5 new); typecheck, build and demo build green. Checked in Chromium against the API
+(anonymized ING sample), 390 px and desktop, light and dark: every figure of a period equals the list it opens.
+
+- **Pay days** (V23 `pay_day`, `insight/PayDayService`): set in the panel, suggested from confirmed monthly income, never
+  set by themselves; none = calendar months. On the real sample the two salary parts give 10 and 25. A day past a month's
+  end is its last day. The periods themselves are computed in the web (`payPeriod` in `web/src/lib/calendar.ts`); the API
+  only ever gets a from and a to.
+- **API:** `GET /api/calendar` (reach, currencies, pay days), `PUT /api/calendar/pay-days`, `GET /api/calendar/stats`
+  (`InsightService.stats`, all through `Scope`: new `OWN_TRANSFER`, `OUT`, `IN`, `UNIDENTIFIED_IN`). The transactions list
+  takes `transfers=true` and `direction=OUT|IN` for the drill-throughs.
+- **Panel:** income, spent, left over, recurring and the rest, top 5 categories, money moved between own accounts. Money
+  in without a category is not income (as on Home), so it gets its own line with a link. Phones have a bar above the tabs
+  with the period, spent and left; tapping it opens the panel.
+- **Focus:** highlighted in the grid, follows the scroll (one request once it stops), or ‹ ›; "Pick a range" takes any two
+  days up to a year apart. It is in the URL (`?on=`, or `?from=&to=` when picked), so Back returns to it.
 
 ## CP8.1 — done
 

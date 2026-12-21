@@ -119,6 +119,8 @@ export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
     .filter((t) => !p.get('merchant') || (t as unknown as { merchantId: number }).merchantId === Number(p.get('merchant')))
     .filter((t) => !p.has('recurring') || (recurringOf(t) != null) === (p.get('recurring') === 'true'))
     .filter((t) => !p.get('subscription') || recurringOf(t)?.subscriptionId === Number(p.get('subscription')))
+    .filter((t) => p.get('transfers') !== 'true' || t.transferState != null)
+    .filter((t) => !p.get('direction') || (p.get('direction') === 'OUT' ? t.amountMinor < 0 : t.amountMinor > 0))
     .filter((t) =>
       !q ? true
       : amount !== undefined ? Math.abs(t.amountMinor) === amount
@@ -174,5 +176,51 @@ export function demoCategory(url: URL): GetResponse<'/api/insights/categories/{i
     merchants: [...byMerchant.values()].sort((a, b) => b.amountMinor - a.amountMinor),
     recurringMinor: [...recurring.values()].reduce((s, r) => s + r.amountMinor, 0),
     recurring: [...recurring.values()].sort((a, b) => b.amountMinor - a.amountMinor),
+  }
+}
+
+/** The demo is paid on the 10th; the 25th shows what two pay days look like. */
+export function demoCalendar(url: URL): GetResponse<'/api/calendar'> {
+  const dates = rowsFor(url).map((t) => t.bookingDate).sort()
+  return {
+    currency: 'RON',
+    currencies: dates.length > 0 ? ['RON'] : [],
+    ...(dates.length > 0 ? { firstDay: dates[0]!, lastDay: dates.at(-1)! } : {}),
+    payDays: [10, 25],
+    suggestedPayDays: [],
+  }
+}
+
+/** Each figure is the total of the demo list it links to, as in the backend (InsightService.stats). */
+export function demoStats(url: URL): GetResponse<'/api/calendar/stats'> {
+  const total = (extra: Record<string, string>) => {
+    const list = new URL(url)
+    for (const [k, v] of Object.entries(extra)) list.searchParams.set(k, v)
+    return demoTransactions(list)
+  }
+  const spent = total({ scope: 'SPEND' })
+  const incomeMinor = total({ scope: 'INCOME' }).totalMinor
+  const recurringMinor = total({ scope: 'SPEND', recurring: 'true' }).totalMinor
+  const byCategory = new Map<number | undefined, number>()
+  for (const t of spent.items) byCategory.set(t.categoryId, (byCategory.get(t.categoryId) ?? 0) - t.amountMinor)
+  const ranked = [...byCategory]
+    .map(([id, spentMinor]) => ({ ...(id != null ? { categoryId: id } : {}), name: id != null ? CATEGORIES[id]!.name : 'Uncategorized', spentMinor }))
+    .sort((a, b) => b.spentMinor - a.spentMinor || a.name.localeCompare(b.name))
+  const rest = ranked.slice(5)
+  return {
+    from: spent.from,
+    to: spent.to,
+    currency: 'RON',
+    spentMinor: spent.totalMinor,
+    incomeMinor,
+    leftMinor: incomeMinor - spent.totalMinor,
+    unidentifiedInMinor: total({ uncategorized: 'true', direction: 'IN' }).totalMinor,
+    recurringMinor,
+    variableMinor: spent.totalMinor - recurringMinor,
+    transfersOutMinor: -total({ transfers: 'true', direction: 'OUT' }).totalMinor || 0,
+    transfersInMinor: total({ transfers: 'true', direction: 'IN' }).totalMinor,
+    categories: ranked.slice(0, 5),
+    restMinor: rest.reduce((s, c) => s + c.spentMinor, 0),
+    restCount: rest.length,
   }
 }

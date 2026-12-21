@@ -1,5 +1,7 @@
 /** Calendar arithmetic on ISO dates ("2026-03-10") and months ("2026-03"). Weeks start on Monday. */
 
+import { addMonths } from './format.ts'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const parts = (yearMonth: string) => yearMonth.split('-').map(Number) as [number, number]
 
@@ -55,4 +57,38 @@ export function byDay<T extends Entry>(items: readonly T[]): Map<string, Day<T>>
   }
   for (const d of days.values()) d.items.sort((a, b) => Math.abs(b.amountMinor) - Math.abs(a.amountMinor))
   return days
+}
+
+export type Days = { from: string; to: string }
+
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+/** How many days a range has, both ends included. */
+export function countDays({ from, to }: Days): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1
+}
+
+export function clampDay(date: string, { from, to }: Days): string {
+  return date < from ? from : date > to ? to : date
+}
+
+/**
+ * The pay period a day is in: from the latest pay day up to it, to the day before the next one. With pay days 10 and
+ * 25: 10th–24th and 25th–9th. A pay day past a month's end means its last day; none set = calendar months.
+ */
+export function payPeriod(date: string, payDays: readonly number[]): Days {
+  const days = payDays.length > 0 ? payDays : [1]
+  const month = date.slice(0, 7)
+  const starts = [-1, 0, 1].flatMap((offset) => {
+    const m = addMonths(month, offset)
+    return days.map((d) => `${m}-${pad(Math.min(d, daysInMonth(m)))}`)
+  })
+  // One a month at least, so there is always one up to the date and one after it. Days 30 and 31 are both the 28th in
+  // February: comparing dates, not positions, makes them one start.
+  const from = starts.filter((s) => s <= date).sort().at(-1)!
+  const next = starts.filter((s) => s > date).sort()[0]!
+  return { from, to: addDays(next, -1) }
 }

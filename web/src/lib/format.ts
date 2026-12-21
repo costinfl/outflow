@@ -98,10 +98,11 @@ export function formatWeekday(isoDate: string, full = false): string {
   return new Intl.DateTimeFormat(undefined, options).format(new Date(y!, m! - 1, d!))
 }
 
-/** A run of days: "10 Mar 2026", or "25 Feb 2026 – 9 Mar 2026" (locale order). */
+/** A run of days: "10 Mar 2026", "25 Feb – 9 Mar 2026", "25 Dec 2025 – 9 Jan 2026" (locale order within each). */
 export function formatDayRange(from: string, to: string): string {
   const day = (iso: string) => `${formatDay(iso)} ${iso.slice(0, 4)}`
-  return from === to ? day(from) : `${day(from)} – ${day(to)}`
+  if (from === to) return day(from)
+  return `${from.slice(0, 4) === to.slice(0, 4) ? formatDay(from) : day(from)} – ${day(to)}`
 }
 
 /** Rounded and without the currency, for small spaces: "-210", "+5K". The exact amount must be one tap away. */

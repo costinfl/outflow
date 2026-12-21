@@ -1,5 +1,5 @@
 import type { GetPath, GetResponse } from '../api/types'
-import { demoAccountsInclude, demoCategory, demoTransactions } from './ledger'
+import { demoAccountsInclude, demoCategory, demoCalendar, demoStats, demoTransactions } from './ledger'
 import { demoCommitted, demoRecurring } from './recurring'
 
 /**
@@ -83,6 +83,8 @@ export const fixtures: { [P in GetPath]: Fixture<GetResponse<P>> } = {
     categorySource: 'KEYWORD',
   },
   '/api/transactions': demoTransactions,
+  '/api/calendar': demoCalendar,
+  '/api/calendar/stats': demoStats,
   '/api/subscriptions': (url) =>
     demoRecurring(url.searchParams.get('month') ?? undefined, demoAccountsInclude(url, 1), demoAccountsInclude(url, 2)),
   // Uncategorized cards are the demo ledger's two uncategorized merchants. The subscription cards are illustrative:
