@@ -5,9 +5,40 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP7.4** — sweep the small merchants (usability plan complete: CP7.1–7.4) |
-| Next | See "What is left" below; the user picks |
+| Last completed | **CP8.1** — date ranges and the calendar page |
+| Next | **CP8.2** — pay periods and the statistics panel (then CP8.3 marks, CP8.4 upcoming payments) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
+
+## M8 — calendar view (approved plan)
+
+A page that shows when money moves. Decided with the user: ranges are pay periods from set days (e.g. 25th–9th and
+10th–24th) plus a free selection; marking someone as family colours their transactions and adds a line to the panel, and
+changes no total; "mark all similar" means the same merchant or person; expected recurring payments show faded and never
+count in totals.
+
+- CP8.1 date ranges and the calendar page (done).
+- CP8.2 pay days (V23), the period in focus and its statistics panel, each figure equal to its drill-through.
+- CP8.3 marks (V24): colour and icon per merchant or per transaction, "Family" predefined, undo.
+- CP8.4 upcoming payments from confirmed recurring ones.
+
+Known limit to state in the app (CP8.2): pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
+the 24th falls in the earlier period; a picked range covers it.
+
+## CP8.1 — done
+
+510 backend tests green (3 new), 34 web (6 new); typecheck, build and demo build green. Checked in Chromium against the
+API (anonymized ING sample, 21 months, plus a throwaway savings account to pair transfers), 390 px and desktop, light and
+dark: page height constant while scrolling through every month, each month asked for once, no console errors.
+
+- **API:** `GET /api/transactions` takes `from` and `to` (both included, at most 366 days) instead of `month`; the answer
+  always has `from`/`to`, and `month`/`months` only for months. `txn.DateRange`; `Period.range()`; same `Scope.PERIOD`.
+- **Calendar** (`web/src/calendar/`): all months in one scroll, opened at the latest; the filters and legend stay on
+  screen. Desktop days show the largest transactions by name, phones the day's net (both rounded). An icon marks
+  confirmed or ended recurring payments; own-account transfers have their own colour and icon, whether both sides were
+  found or only the other account's IBAN was recognised.
+- **A day** opens beside the calendar (a sheet on phones) with the same rows and edits as Transactions, and its exact
+  total. The day is in the URL, so Back returns to it. Transactions shows a range for `?from=&to=`.
+- The recurring and transfer icons also show on the rows of the Transactions screen.
 
 ## CP7.4 — done
 

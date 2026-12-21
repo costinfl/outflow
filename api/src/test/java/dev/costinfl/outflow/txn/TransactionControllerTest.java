@@ -124,4 +124,55 @@ class TransactionControllerTest {
         assertThat(http.getForEntity("/api/insights/categories/4242?month=2026-03", String.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
     }
+
+    // CP8.1: from–to ranges
+
+    TransactionList range(String from, String to, String query) {
+        var r = http.getForEntity("/api/transactions?from=" + from + "&to=" + to + query, TransactionList.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return r.getBody();
+    }
+
+    @Test
+    void aRangeOfAWholeMonthEqualsTheMonth() {
+        for (String scope : new String[] {"", "&scope=SPEND", "&scope=INCOME"}) {
+            var days = range("2026-03-01", "2026-03-31", scope);
+            var month = list(scope);
+            assertThat(days.items()).as(scope).isEqualTo(month.items());
+            assertThat(days.totalMinor()).isEqualTo(month.totalMinor());
+            assertThat(days.from()).isEqualTo(month.from()).isEqualTo("2026-03-01");
+            assertThat(days.to()).isEqualTo(month.to()).isEqualTo("2026-03-31");
+            assertThat(days.month()).isNull();
+            assertThat(days.months()).isNull();
+            assertThat(month.month()).isEqualTo("2026-03");
+        }
+        assertThat(list("&months=3").from()).isEqualTo("2026-01-01");
+    }
+
+    @Test
+    void aRangeIncludesBothItsDaysAndMayCrossMonths() {
+        assertThat(range("2026-03-10", "2026-03-10", "").items()).extracting(TransactionView::amountMinor)
+                .containsExactlyInAnyOrder(500_000L, 5_000L);
+        // 5 February's 1,100 and 2 March's 300 at Lidl, nothing of 3 March
+        var across = range("2026-02-05", "2026-03-02", "&scope=SPEND");
+        assertThat(across.totalMinor()).isEqualTo(140_000);
+        assertThat(across.count()).isEqualTo(2);
+        assertThat(range("2026-02-06", "2026-03-01", "").count()).isZero();
+    }
+
+    @Test
+    void invalidRangesAreRejected() {
+        for (String query : new String[] {
+                "from=2026-03-01", "to=2026-03-01", // half a range
+                "month=2026-03&from=2026-03-01&to=2026-03-02", "month=2026-03&from=2026-03-01", // both kinds
+                "from=2026-03-02&to=2026-03-01", // backwards
+                "from=2026-02-30&to=2026-03-01", "from=soon&to=2026-03-01", // not dates
+                "from=2025-01-01&to=2026-01-02", // 367 days
+                "from=%2B999999999-12-31&to=%2B999999999-12-31", // past what a date can hold
+                "month=2026-03&months=2"}) {
+            assertThat(http.getForEntity("/api/transactions?" + query, String.class).getStatusCode()).as(query)
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(range("2025-01-01", "2026-01-01", "").count()).as("366 days").isEqualTo(1);
+    }
 }

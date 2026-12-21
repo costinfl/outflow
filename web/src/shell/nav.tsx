@@ -24,6 +24,16 @@ export const DESTINATIONS: Destination[] = [
   },
   { to: '/transactions', label: 'Transactions', icon: icon(<path d="M5 7h14M5 12h14M5 17h9" />) },
   {
+    to: '/calendar',
+    label: 'Calendar',
+    icon: icon(
+      <>
+        <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+        <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+      </>,
+    ),
+  },
+  {
     to: '/recurring',
     label: 'Recurring',
     tab: true,

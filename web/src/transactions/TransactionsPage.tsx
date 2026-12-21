@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { api, isDemo } from '../api/client'
 import type { Account, Category, TransactionList, TransactionView } from '../api/types'
-import { parseAccounts, parseCurrency } from '../lib/accounts'
-import { addMonths, cadenceWord, formatMoney, formatMonth, formatMonthRange } from '../lib/format'
+import { TransactionIcons } from '../calendar/TransactionIcons'
+import { parseAccounts, parseCurrency, useAccountsFilter } from '../lib/accounts'
+import { parseDay } from '../lib/calendar'
+import { addMonths, cadenceWord, formatDayRange, formatMoney, formatMonth, formatMonthRange } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import { SplitExpense } from './SplitExpense'
 
@@ -15,14 +17,19 @@ type Scope = 'SPEND' | 'INCOME' | 'ALL'
  */
 export function TransactionsPage() {
   const [params] = useSearchParams()
-  // Opened from the menu, without a month: nothing is asked of the API until there is one.
-  return /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? <MonthTransactions /> : <LatestMonth />
+  // Opened from the menu, without a month or days: nothing is asked of the API until there are some.
+  const days = parseDay(params.get('from')) && parseDay(params.get('to'))
+  return days || /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? <PeriodTransactions /> : <LatestMonth />
 }
 
-function MonthTransactions() {
+function PeriodTransactions() {
   const [params, setParams] = useSearchParams()
   const month = params.get('month') ?? ''
-  const months = params.get('months') === '3' ? 3 : 1
+  // Any run of days (the calendar's) instead of a month: ?from=2026-02-25&to=2026-03-09.
+  const from = parseDay(params.get('from'))
+  const to = parseDay(params.get('to'))
+  const range = from && to ? { from, to } : null
+  const months = !range && params.get('months') === '3' ? 3 : 1
   const scope = (params.get('scope')?.toUpperCase() ?? 'ALL') as Scope
   const category = params.get('category')
   const uncategorized = params.get('uncategorized') === '1'
@@ -32,6 +39,7 @@ function MonthTransactions() {
   const q = params.get('q') ?? ''
   const accountIds = parseAccounts(params.get('accounts'))
   const currency = parseCurrency(params.get('currency'))
+  const { withFilters } = useAccountsFilter()
   const [search, setSearch] = useState(q)
   const [version, setVersion] = useState(0)
 
@@ -42,8 +50,7 @@ function MonthTransactions() {
     api.GET('/api/transactions', {
       params: {
         query: {
-          month,
-          ...(months === 3 ? { months } : {}),
+          ...(range ?? { month, ...(months === 3 ? { months } : {}) }),
           scope,
           ...(category ? { category: Number(category) } : {}),
           ...(uncategorized ? { uncategorized: true } : {}),
@@ -93,13 +100,13 @@ function MonthTransactions() {
     <div className="space-y-4">
       <header className="flex items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold text-ink">
-          {months === 3 ? formatMonthRange(addMonths(month, -2), month) : formatMonth(month)}
+          {range ? formatDayRange(range.from, range.to) : months === 3 ? formatMonthRange(addMonths(month, -2), month) : formatMonth(month)}
         </h1>
         <Link
-          to={`/?month=${month}${accountIds.length > 0 ? `&accounts=${accountIds.join(',')}` : ''}${currency ? `&currency=${currency}` : ''}${months === 3 ? '&months=3' : ''}`}
+          to={range ? withFilters(`/calendar?day=${range.from}`, { period: false }) : `/?month=${month}${accountIds.length > 0 ? `&accounts=${accountIds.join(',')}` : ''}${currency ? `&currency=${currency}` : ''}${months === 3 ? '&months=3' : ''}`}
           className="text-sm text-bar underline"
         >
-          Overview
+          {range ? 'Calendar' : 'Overview'}
         </Link>
       </header>
 
@@ -175,7 +182,7 @@ function DayGroups({ items, categories, onChanged }: { items: TransactionView[];
           <h2 className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{dayFormat.format(new Date(day + 'T00:00'))}</h2>
           <ul className="divide-y divide-hairline rounded-2xl bg-surface ring-1 ring-hairline">
             {rows.map((t) => (
-              <Row key={t.id} t={t} categories={categories} onChanged={onChanged} />
+              <TransactionRow key={t.id} t={t} categories={categories} onChanged={onChanged} />
             ))}
           </ul>
         </section>
@@ -193,7 +200,8 @@ const SOURCE: Record<string, string> = {
   SYSTEM: 'automatic',
 }
 
-function Row({ t, categories, onChanged }: { t: TransactionView; categories: Category[]; onChanged: () => void }) {
+/** One transaction, opening to its details and edits; also the rows of the calendar's day. */
+export function TransactionRow({ t, categories, onChanged }: { t: TransactionView; categories: Category[]; onChanged: () => void }) {
   const [open, setOpen] = useState(false)
   const [choice, setChoice] = useState(t.categoryId ?? '')
   const [applyToMerchant, setApplyToMerchant] = useState(false)
@@ -221,6 +229,7 @@ function Row({ t, categories, onChanged }: { t: TransactionView; categories: Cat
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium text-ink">{t.merchantName}</span>
+            <TransactionIcons t={t} />
             {t.status === 'PENDING' && (
               <span className="shrink-0 rounded-full px-1.5 text-[11px] text-muted ring-1 ring-hairline">Pending</span>
             )}

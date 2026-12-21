@@ -1,5 +1,6 @@
 import { HashRouter, Link, Route, Routes } from 'react-router'
 import { AnonymizePage } from './anonymize/AnonymizePage'
+import { CalendarPage } from './calendar/CalendarPage'
 import { CategoryPage } from './categories/CategoryPage'
 import { HomePage } from './home/HomePage'
 import { RecurringPage } from './recurring/RecurringPage'
@@ -18,6 +19,7 @@ export function App() {
         <Route element={<Shell />}>
           <Route index element={<HomePage />} />
           <Route path="transactions" element={<TransactionsPage />} />
+          <Route path="calendar" element={<CalendarPage />} />
           <Route path="categories/:id" element={<CategoryPage />} />
           <Route path="recurring" element={<RecurringPage />} />
           <Route path="review" element={<ReviewPage />} />

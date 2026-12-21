@@ -2038,6 +2038,11 @@
             "example" : "RON",
             "type" : "string"
           },
+          "from" : {
+            "description" : "First day covered",
+            "format" : "date",
+            "type" : "string"
+          },
           "items" : {
             "description" : "Newest first",
             "items" : {
@@ -2046,17 +2051,22 @@
             "type" : "array"
           },
           "month" : {
-            "description" : "The period's last month",
+            "description" : "The period's last month; absent for a from–to range",
             "example" : "2026-03",
             "type" : "string"
           },
           "months" : {
-            "description" : "1, or 3 for the 3 months ending with `month`",
+            "description" : "1, or 3 for the 3 months ending with `month`; absent for a from–to range",
             "format" : "int32",
             "type" : "integer"
           },
           "scope" : {
             "enum" : [ "SPEND", "INCOME", "ALL" ],
+            "type" : "string"
+          },
+          "to" : {
+            "description" : "Last day covered",
+            "format" : "date",
             "type" : "string"
           },
           "totalMinor" : {
@@ -2065,7 +2075,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "count", "currency", "items", "month", "months", "scope", "totalMinor" ],
+        "required" : [ "count", "currency", "from", "items", "scope", "to", "totalMinor" ],
         "type" : "object"
       },
       "TransactionView" : {
@@ -3469,11 +3479,29 @@
       "get" : {
         "operationId" : "list_2",
         "parameters" : [ {
-          "description" : "YYYY-MM",
+          "description" : "YYYY-MM; or give `from` and `to` instead",
           "in" : "query",
           "name" : "month",
-          "required" : true,
+          "required" : false,
           "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "First day (YYYY-MM-DD) of a range used instead of `month`, with `to`",
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "description" : "Last day (included); a range is at most 366 days",
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
             "type" : "string"
           }
         }, {

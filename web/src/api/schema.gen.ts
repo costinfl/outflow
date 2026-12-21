@@ -1793,20 +1793,30 @@ export interface components {
             count: number;
             /** @example RON */
             currency: string;
+            /**
+             * Format: date
+             * @description First day covered
+             */
+            from: string;
             /** @description Newest first */
             items: components["schemas"]["TransactionView"][];
             /**
-             * @description The period's last month
+             * @description The period's last month; absent for a from–to range
              * @example 2026-03
              */
-            month: string;
+            month?: string;
             /**
              * Format: int32
-             * @description 1, or 3 for the 3 months ending with `month`
+             * @description 1, or 3 for the 3 months ending with `month`; absent for a from–to range
              */
-            months: number;
+            months?: number;
             /** @enum {string} */
             scope: "SPEND" | "INCOME" | "ALL";
+            /**
+             * Format: date
+             * @description Last day covered
+             */
+            to: string;
             /**
              * Format: int64
              * @description SPEND: money spent (positive); INCOME: money in; ALL: net (in − out)
@@ -2897,9 +2907,13 @@ export interface operations {
     };
     list_2: {
         parameters: {
-            query: {
-                /** @description YYYY-MM */
-                month: string;
+            query?: {
+                /** @description YYYY-MM; or give `from` and `to` instead */
+                month?: string;
+                /** @description First day (YYYY-MM-DD) of a range used instead of `month`, with `to` */
+                from?: string;
+                /** @description Last day (included); a range is at most 366 days */
+                to?: string;
                 /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
                 currency?: string;
                 scope?: "SPEND" | "INCOME" | "ALL";
