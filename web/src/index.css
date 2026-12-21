@@ -18,8 +18,6 @@
   --color-bar-neutral: #898781;
   --color-accent-ink: #1a5db0;
   --color-focus: #eef3f9;
-  --color-transfer: #6a45b8;
-  --color-transfer-track: #f1ecfb;
   --color-good: #006300;
   --color-bad: #d03b3b;
   --color-banner: #fff4d6;
@@ -27,12 +25,31 @@
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.04);
 }
 
+/* Marks (CP8.3): the reference categorical order, validated per theme; always shown with an icon and a name. */
 :root {
   color-scheme: light;
+  --mark-blue: #257de0;
+  --mark-orange: #f47230;
+  --mark-aqua: #00b894;
+  --mark-yellow: #f2a600;
+  --mark-magenta: #ee7fac;
+  --mark-green: #008a17;
+  --mark-violet: #6a4ce2;
+  --mark-red: #ec4647;
+  --mark-gray: #898781;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --mark-blue: #338ced;
+  --mark-orange: #e76624;
+  --mark-aqua: #00a888;
+  --mark-yellow: #d28e05;
+  --mark-magenta: #e24d8b;
+  --mark-green: #0aac23;
+  --mark-violet: #9887ef;
+  --mark-red: #eb6263;
+  --mark-gray: #898781;
   --color-page: #0e0e0d;
   --color-surface: #1a1a19;
   --color-raised: #232322;
@@ -45,8 +62,6 @@
   --color-bar-neutral: #898781;
   --color-accent-ink: #7fb4f2;
   --color-focus: #161c24;
-  --color-transfer: #b8a1f2;
-  --color-transfer-track: #2a2340;
   --color-good: #0ca30c;
   --color-bad: #e36868;
   --color-banner: #3a2f10;
@@ -57,6 +72,15 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
+    --mark-blue: #338ced;
+    --mark-orange: #e76624;
+    --mark-aqua: #00a888;
+    --mark-yellow: #d28e05;
+    --mark-magenta: #e24d8b;
+    --mark-green: #0aac23;
+    --mark-violet: #9887ef;
+    --mark-red: #eb6263;
+    --mark-gray: #898781;
     --color-page: #0e0e0d;
     --color-surface: #1a1a19;
     --color-raised: #232322;
@@ -69,8 +93,6 @@
     --color-bar-neutral: #898781;
     --color-accent-ink: #7fb4f2;
     --color-focus: #161c24;
-  --color-transfer: #b8a1f2;
-  --color-transfer-track: #2a2340;
   --color-good: #0ca30c;
     --color-bad: #e36868;
     --color-banner: #3a2f10;
@@ -104,4 +126,15 @@ body {
     opacity: 0;
     transform: translateY(4px);
   }
+}
+
+/* Drawn in the colour markStyle() sets. The icon leans to the ink, so that light hues stay readable on white. */
+.mark-icon {
+  color: color-mix(in oklab, var(--mark) 72%, var(--color-ink));
+}
+.mark-track {
+  background: color-mix(in oklab, var(--mark) 20%, transparent);
+}
+.mark-swatch {
+  background: var(--mark);
 }

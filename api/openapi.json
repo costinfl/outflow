@@ -1037,6 +1037,112 @@
         "required" : [ "amountKind", "cadence", "counted", "expectedAmountMinor", "id", "merchantId", "monthlyMinor", "name", "status", "yearlyMinor" ],
         "type" : "object"
       },
+      "Mark" : {
+        "properties" : {
+          "automatic" : {
+            "description" : "Put on by the app (recurring, between own accounts): can be restyled, not assigned",
+            "type" : "boolean"
+          },
+          "code" : {
+            "description" : "The predefined ones; absent for the user's own",
+            "enum" : [ "RECURRING", "OWN_TRANSFER", "FAMILY" ],
+            "type" : "string"
+          },
+          "color" : {
+            "enum" : [ "BLUE", "ORANGE", "AQUA", "YELLOW", "MAGENTA", "GREEN", "VIOLET", "RED", "GRAY" ],
+            "type" : "string"
+          },
+          "icon" : {
+            "enum" : [ "REPEAT", "TRANSFER", "HEART", "PERSON", "HOME", "CAR", "GIFT", "STAR", "PLANE", "TOOL", "BOOK", "CART", "HEALTH", "PET", "FLAG" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "merchants" : {
+            "description" : "The people and shops it is on",
+            "items" : {
+              "$ref" : "#/components/schemas/MarkedMerchant"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "singles" : {
+            "description" : "Transactions it was put on one by one",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "automatic", "color", "icon", "id", "merchants", "name", "singles" ],
+        "type" : "object"
+      },
+      "MarkChange" : {
+        "properties" : {
+          "before" : {
+            "$ref" : "#/components/schemas/MarkChoice",
+            "description" : "Send it to .../mark/undo to go back"
+          },
+          "transaction" : {
+            "$ref" : "#/components/schemas/TransactionView"
+          }
+        },
+        "required" : [ "before", "transaction" ],
+        "type" : "object"
+      },
+      "MarkChoice" : {
+        "properties" : {
+          "merchantMarkId" : {
+            "description" : "The mark on everything from its merchant",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "single" : {
+            "description" : "This transaction has its own answer",
+            "type" : "boolean"
+          },
+          "singleMarkId" : {
+            "description" : "Its own mark; absent with single = true means it has none, whatever its merchant has",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "single" ],
+        "type" : "object"
+      },
+      "MarkStyle" : {
+        "properties" : {
+          "color" : {
+            "enum" : [ "BLUE", "ORANGE", "AQUA", "YELLOW", "MAGENTA", "GREEN", "VIOLET", "RED", "GRAY" ],
+            "type" : "string"
+          },
+          "icon" : {
+            "enum" : [ "REPEAT", "TRANSFER", "HEART", "PERSON", "HOME", "CAR", "GIFT", "STAR", "PLANE", "TOOL", "BOOK", "CART", "HEALTH", "PET", "FLAG" ],
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "1–40 characters, unique",
+            "type" : "string"
+          }
+        },
+        "required" : [ "color", "icon", "name" ],
+        "type" : "object"
+      },
+      "MarkedMerchant" : {
+        "properties" : {
+          "merchantId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "merchantId", "name" ],
+        "type" : "object"
+      },
       "MerchantAmount" : {
         "properties" : {
           "amountMinor" : {
@@ -1342,6 +1448,24 @@
         "required" : [ "name", "spentMinor" ],
         "type" : "object"
       },
+      "PeriodMark" : {
+        "properties" : {
+          "inMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "markId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "outMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "inMinor", "markId", "outMinor" ],
+        "type" : "object"
+      },
       "PeriodStats" : {
         "properties" : {
           "categories" : {
@@ -1367,6 +1491,13 @@
             "description" : "Income less spending; may be negative",
             "format" : "int64",
             "type" : "integer"
+          },
+          "marks" : {
+            "description" : "Money with each of the user's marks, already in the figures above where it is spending or income; own-account transfers are not here",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodMark"
+            },
+            "type" : "array"
           },
           "recurringMinor" : {
             "description" : "Spent on confirmed or ended recurring payments",
@@ -1412,7 +1543,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "categories", "currency", "from", "incomeMinor", "leftMinor", "recurringMinor", "restCount", "restMinor", "spentMinor", "to", "transfersInMinor", "transfersOutMinor", "unidentifiedInMinor", "variableMinor" ],
+        "required" : [ "categories", "currency", "from", "incomeMinor", "leftMinor", "marks", "recurringMinor", "restCount", "restMinor", "spentMinor", "to", "transfersInMinor", "transfersOutMinor", "unidentifiedInMinor", "variableMinor" ],
         "type" : "object"
       },
       "RecurringAmount" : {
@@ -1771,6 +1902,20 @@
           }
         },
         "required" : [ "categoryId" ],
+        "type" : "object"
+      },
+      "SetMark" : {
+        "properties" : {
+          "applyToMerchant" : {
+            "description" : "All from this person or shop, now and in future imports; else only this transaction",
+            "type" : "boolean"
+          },
+          "markId" : {
+            "description" : "Absent = take the mark off",
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
         "type" : "object"
       },
       "SettleInput" : {
@@ -2226,6 +2371,20 @@
         "required" : [ "count", "currency", "from", "items", "scope", "to", "totalMinor" ],
         "type" : "object"
       },
+      "TransactionMarks" : {
+        "properties" : {
+          "choice" : {
+            "$ref" : "#/components/schemas/MarkChoice"
+          },
+          "similar" : {
+            "description" : "Transactions from the same person or shop, this one included",
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "choice", "similar" ],
+        "type" : "object"
+      },
       "TransactionView" : {
         "properties" : {
           "accountId" : {
@@ -2264,6 +2423,11 @@
             "type" : "string"
           },
           "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "markId" : {
+            "description" : "The mark it shows (GET /api/marks); absent when none",
             "format" : "int64",
             "type" : "integer"
           },
@@ -3014,6 +3178,108 @@
         "tags" : [ "splits" ]
       }
     },
+    "/api/marks" : {
+      "get" : {
+        "operationId" : "marks",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/Mark"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "marks" ]
+      },
+      "post" : {
+        "operationId" : "createMark",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkStyle"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Mark"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "marks" ]
+      }
+    },
+    "/api/marks/{id}" : {
+      "delete" : {
+        "operationId" : "deleteMark",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "marks" ]
+      },
+      "put" : {
+        "operationId" : "editMark",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkStyle"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Mark"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "marks" ]
+      }
+    },
     "/api/merchants" : {
       "get" : {
         "operationId" : "list_4",
@@ -3087,6 +3353,26 @@
           }
         },
         "tags" : [ "merchants" ]
+      }
+    },
+    "/api/merchants/{id}/mark" : {
+      "delete" : {
+        "operationId" : "unmarkMerchant",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "marks" ]
       }
     },
     "/api/review" : {
@@ -3882,6 +4168,15 @@
             "enum" : [ "OUT", "IN" ],
             "type" : "string"
           }
+        }, {
+          "description" : "Only transactions showing this mark",
+          "in" : "query",
+          "name" : "mark",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -3958,6 +4253,105 @@
           }
         },
         "tags" : [ "categories" ]
+      }
+    },
+    "/api/transactions/{id}/mark" : {
+      "get" : {
+        "operationId" : "transactionMark",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionMarks"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "marks" ]
+      },
+      "put" : {
+        "operationId" : "setMark",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetMark"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MarkChange"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "marks" ]
+      }
+    },
+    "/api/transactions/{id}/mark/undo" : {
+      "post" : {
+        "operationId" : "undoMark",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MarkChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransactionView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "marks" ]
       }
     },
     "/api/transactions/{id}/split" : {

@@ -16,7 +16,7 @@ recurring payments for the user to confirm.
   Tests: JUnit 5, AssertJ, Testcontainers.
 - `web/` — React 19, Vite, TypeScript, Tailwind v4, react-router (hash routing, for GitHub Pages). TS client (`openapi-fetch`) typed from `api/openapi.json` via `openapi-typescript`.
 - Base package `dev.costinfl.outflow`. Packages are feature slices (`ingest`, `txn`, `merchant`,
-  `category`, `recurring`, `review`, `insight`, `split`, `system`); each owns its tables, service and controller.
+  `category`, `recurring`, `review`, `insight`, `split`, `mark`, `system`); each owns its tables, service and controller.
 
 ## Commands
 

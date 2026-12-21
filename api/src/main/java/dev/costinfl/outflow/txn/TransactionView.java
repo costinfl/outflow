@@ -36,4 +36,5 @@ public record TransactionView(
                 description = "PENDING: not posted yet (e.g. a card reservation); may still change") String status,
         @Schema(description = "The recurring payment (or proposal) this is a charge of") Long subscriptionId,
         String subscriptionName,
-        @Schema(description = "PROPOSED, CONFIRMED or ENDED") String subscriptionState) {}
+        @Schema(description = "PROPOSED, CONFIRMED or ENDED") String subscriptionState,
+        @Schema(description = "The mark it shows (GET /api/marks); absent when none") Long markId) {}

@@ -57,6 +57,8 @@ const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amount
   ...(key === 'CONT ECONOMII'
     ? { categorySource: 'SYSTEM', categoryConfidence: 1, transferState: 'PROVISIONAL', transferAccountName: 'Savings' }
     : {}),
+  // Illustrative: the demo's own mark "Getting around" is on Bolt and Omv.
+  ...(key === 'CONT ECONOMII' ? { markId: 2 } : merchantId === 3 || merchantId === 4 ? { markId: 4 } : {}),
   // merchant id is not part of TransactionView; kept for the merchant filter below
   ...({ merchantId } as object),
 }))
@@ -120,6 +122,7 @@ export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
     .filter((t) => !p.has('recurring') || (recurringOf(t) != null) === (p.get('recurring') === 'true'))
     .filter((t) => !p.get('subscription') || recurringOf(t)?.subscriptionId === Number(p.get('subscription')))
     .filter((t) => p.get('transfers') !== 'true' || t.transferState != null)
+    .filter((t) => !p.get('mark') || t.markId === Number(p.get('mark')))
     .filter((t) => !p.get('direction') || (p.get('direction') === 'OUT' ? t.amountMinor < 0 : t.amountMinor > 0))
     .filter((t) =>
       !q ? true
@@ -222,5 +225,24 @@ export function demoStats(url: URL): GetResponse<'/api/calendar/stats'> {
     categories: ranked.slice(0, 5),
     restMinor: rest.reduce((s, c) => s + c.spentMinor, 0),
     restCount: rest.length,
+    marks: [{ markId: 4, outMinor: -total({ mark: '4', direction: 'OUT' }).totalMinor || 0, inMinor: total({ mark: '4', direction: 'IN' }).totalMinor }],
+  }
+}
+
+export const demoMarks: GetResponse<'/api/marks'> = [
+  { id: 1, code: 'RECURRING', name: 'Recurring', color: 'GRAY', icon: 'REPEAT', automatic: true, merchants: [], singles: 0 },
+  { id: 2, code: 'OWN_TRANSFER', name: 'Between my accounts', color: 'VIOLET', icon: 'TRANSFER', automatic: true, merchants: [], singles: 0 },
+  { id: 3, code: 'FAMILY', name: 'Family', color: 'MAGENTA', icon: 'HEART', automatic: false, merchants: [], singles: 0 },
+  {
+    id: 4, name: 'Getting around', color: 'ORANGE', icon: 'CAR', automatic: false, singles: 0,
+    merchants: [{ merchantId: 3, name: 'Bolt' }, { merchantId: 4, name: 'Omv' }],
+  },
+]
+
+export function demoTransactionMark(url: URL): GetResponse<'/api/transactions/{id}/mark'> {
+  const t = LEDGER.find((x) => x.id === Number(url.pathname.split('/').at(-2)))
+  return {
+    choice: { single: false, ...(t?.markId === 4 ? { merchantMarkId: 4 } : {}) },
+    similar: LEDGER.filter((x) => x.merchantKey === t?.merchantKey).length,
   }
 }

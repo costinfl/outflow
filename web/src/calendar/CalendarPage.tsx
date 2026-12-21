@@ -11,10 +11,14 @@ import { useApi, useKept } from '../lib/useApi'
 import { DayPanel } from './DayPanel'
 import { Month } from './MonthGrid'
 import { PeriodBar, PeriodPanel, type PeriodControls } from './PeriodPanel'
-import { RecurringIcon, TransferIcon } from './TransactionIcons'
+import { MarkLegend } from '../marks/MarkLegend'
+import { useMarks } from '../marks/MarksProvider'
 
 /** The longest range the API takes at once. */
 const MAX_DAYS = 366
+
+/** Narrower than Tailwind's `lg`, where the panel is a sheet over the calendar. */
+const isPhone = () => !window.matchMedia('(min-width: 64rem)').matches
 
 /** The value once it has stopped changing: scrolling passes many periods, only the one stopped at is asked for. */
 function useSettled(value: string, ms: number): string {
@@ -66,7 +70,10 @@ export function CalendarPage() {
   const to = parseDay(params.get('to'))
   const picked: Days | null = from && to && from <= to && countDays({ from, to }) <= MAX_DAYS ? { from, to } : null
 
-  const [version, setVersion] = useState(0)
+  const marks = useMarks()
+  const [edits, setEdits] = useState(0)
+  // Both only grow, so any edit or change of a mark asks again for what is shown.
+  const version = edits + marks.version
   const [payDaysVersion, setPayDaysVersion] = useState(0)
   const [focus, setFocus] = useState<string | null>(() => day ?? parseDay(params.get('on')))
   const [picking, setPicking] = useState<{ first?: string; problem?: string } | null>(null)
@@ -143,13 +150,14 @@ export function CalendarPage() {
   // first month, as everything below it moved.
   useLayoutEffect(() => {
     if (!last || !period) return
-    if (picked || focus) revealPeriod(period)
+    if (day && isPhone()) reveal(`day-${day}`, 'start')
+    else if (picked || focus) revealPeriod(period)
     else reveal(`month-${last}`, 'start')
   }, [first, last])
 
   // Phones: the sheet covers the lower part, so the chosen week moves up to stay visible above it.
   useEffect(() => {
-    if (day && !window.matchMedia('(min-width: 64rem)').matches) reveal(`day-${day}`, 'start')
+    if (day && isPhone()) reveal(`day-${day}`, 'start')
   }, [day])
 
   const monthsKey = months.join()
@@ -270,14 +278,7 @@ export function CalendarPage() {
             </button>
           </p>
         ) : (
-          <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-            <li className="flex items-center gap-1.5">
-              <RecurringIcon label="" /> Recurring
-            </li>
-            <li className="flex items-center gap-1.5">
-              <TransferIcon label="" /> Between my accounts
-            </li>
-          </ul>
+          <MarkLegend />
         )}
       </div>
       {!c && <p className="py-12 text-center text-muted">Loading…</p>}
@@ -320,7 +321,7 @@ export function CalendarPage() {
                 day={day}
                 version={version}
                 categories={categories.kind === 'ok' ? categories.data : []}
-                onChanged={() => setVersion((v) => v + 1)}
+                onChanged={() => setEdits((v) => v + 1)}
                 onClose={closeDay}
               />
             ) : (

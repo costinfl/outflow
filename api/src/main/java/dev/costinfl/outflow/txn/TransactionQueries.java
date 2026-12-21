@@ -17,7 +17,9 @@ public class TransactionQueries {
                    m.key AS merchant_key, m.display_name, t.category_id, c.code AS category_code,
                    t.category_source, t.category_confidence, t.transfer_state, ta.name AS transfer_account_name, t.status,
                    tt.amount_minor AS transfer_amount_minor, tt.currency AS transfer_currency,
-                   t.subscription_id, s.name AS subscription_name, s.state AS subscription_state
+                   t.subscription_id, s.name AS subscription_name, s.state AS subscription_state,
+                   """ + Scope.MARK + """
+                    AS mark_id
             FROM transaction t
             JOIN merchant m ON m.id = t.merchant_id
             LEFT JOIN category c ON c.id = t.category_id
@@ -36,7 +38,8 @@ public class TransactionQueries {
             rs.getBigDecimal("category_confidence"), rs.getString("transfer_state"),
             rs.getString("transfer_account_name"), (Long) rs.getObject("transfer_amount_minor"),
             rs.getString("transfer_currency"), rs.getString("status"), (Long) rs.getObject("subscription_id"),
-            rs.getString("subscription_name"), rs.getString("subscription_state"));
+            rs.getString("subscription_name"), rs.getString("subscription_state"),
+            rs.getLong("mark_id") == 0 ? null : rs.getLong("mark_id"));
 
     private final JdbcTemplate jdbc;
 
@@ -69,6 +72,10 @@ public class TransactionQueries {
             where.append(" AND " + Scope.OWN_TRANSFER);
         }
         f.direction().ifPresent(d -> where.append(" AND ").append(d == TransactionFilter.Direction.OUT ? Scope.OUT : Scope.IN));
+        f.mark().ifPresent(id -> {
+            where.append(" AND " + Scope.MARK + " = ?");
+            args.add(id);
+        });
         f.search().ifPresent(q -> {
             var amount = amountMinor(q);
             if (amount.isPresent()) {

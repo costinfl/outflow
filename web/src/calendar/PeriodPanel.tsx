@@ -6,6 +6,7 @@ import { useAccountsFilter } from '../lib/accounts'
 import type { Days } from '../lib/calendar'
 import { formatDay, formatDayRange, formatMoney } from '../lib/format'
 import { daysLink } from '../lib/links'
+import { MarkIcon, useMarks } from '../marks/MarksProvider'
 import { primary, secondary } from '../lib/ui'
 import type { Loadable } from '../lib/useApi'
 
@@ -164,6 +165,8 @@ function Figures({ s, stale }: { s: PeriodStats; stale: boolean }) {
         </section>
       )}
 
+      <MarkFigures s={s} link={link} />
+
       {(s.transfersOutMinor !== 0 || s.transfersInMinor !== 0) && (
         <section>
           <h3 className="text-xs font-medium text-muted">Between my accounts (not counted above)</h3>
@@ -174,6 +177,42 @@ function Figures({ s, stale }: { s: PeriodStats; stale: boolean }) {
         </section>
       )}
     </div>
+  )
+}
+
+/** Family and the user's other marks: how much went to them and came from them. */
+function MarkFigures({ s, link }: { s: PeriodStats; link: (extra: Parameters<typeof daysLink>[1]) => string }) {
+  const { marks } = useMarks()
+  const rows = s.marks.flatMap((m) => {
+    const mark = marks.find((x) => x.id === m.markId)
+    return mark && (m.outMinor !== 0 || m.inMinor !== 0) ? [{ ...m, mark }] : []
+  })
+  if (rows.length === 0) return null
+  return (
+    <section>
+      <h3 className="text-xs font-medium text-muted">Your marks (not added to the totals)</h3>
+      <ul className="mt-1 space-y-1">
+        {rows.map((r) => (
+          <li key={r.markId} className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="flex min-w-0 items-center gap-1.5 text-ink">
+              <MarkIcon mark={r.mark} label="" /> <span className="truncate">{r.mark.name}</span>
+            </span>
+            <span className="shrink-0 text-right">
+              {r.outMinor !== 0 && (
+                <Link to={link({ mark: r.markId, direction: 'OUT' })} className="block text-ink tabular-nums hover:underline">
+                  <span className="text-xs text-muted">out</span> {formatMoney(r.outMinor, s.currency)}
+                </Link>
+              )}
+              {r.inMinor !== 0 && (
+                <Link to={link({ mark: r.markId, direction: 'IN' })} className="block text-ink tabular-nums hover:underline">
+                  <span className="text-xs text-muted">in</span> {formatMoney(r.inMinor, s.currency)}
+                </Link>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

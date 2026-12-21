@@ -18,6 +18,7 @@ import java.util.Optional;
  * @param subscription  only the charges of this recurring payment
  * @param transfers     only transfers between the user's own accounts
  * @param direction     only money out, or only money in
+ * @param mark          only transactions showing this mark
  */
 public record TransactionFilter(
         DateRange range,
@@ -30,7 +31,8 @@ public record TransactionFilter(
         Optional<Boolean> recurring,
         Optional<Long> subscription,
         boolean transfers,
-        Optional<Direction> direction) {
+        Optional<Direction> direction,
+        Optional<Long> mark) {
 
     public enum Kind { SPEND, INCOME }
 
@@ -46,7 +48,7 @@ public record TransactionFilter(
 
     public static TransactionFilter in(DateRange range, Slice slice) {
         return new TransactionFilter(range, slice, Optional.empty(), Optional.empty(), false,
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false, Optional.empty());
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false, Optional.empty(), Optional.empty());
     }
 
     public String currency() {
@@ -55,56 +57,61 @@ public record TransactionFilter(
 
     public TransactionFilter spend() {
         return new TransactionFilter(range, slice, Optional.of(Kind.SPEND), category, uncategorized, merchant, search,
-                recurring, subscription, transfers, direction);
+                recurring, subscription, transfers, direction, mark);
     }
 
     public TransactionFilter income() {
         return new TransactionFilter(range, slice, Optional.of(Kind.INCOME), category, uncategorized, merchant, search,
-                recurring, subscription, transfers, direction);
+                recurring, subscription, transfers, direction, mark);
     }
 
     public TransactionFilter inCategory(long categoryId) {
         return new TransactionFilter(range, slice, kind, Optional.of(categoryId), false, merchant, search, recurring,
-                subscription, transfers, direction);
+                subscription, transfers, direction, mark);
     }
 
     public TransactionFilter uncategorizedOnly() {
         return new TransactionFilter(range, slice, kind, Optional.empty(), true, merchant, search, recurring,
-                subscription, transfers, direction);
+                subscription, transfers, direction, mark);
     }
 
     public TransactionFilter atMerchant(long merchantId) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, Optional.of(merchantId), search,
-                recurring, subscription, transfers, direction);
+                recurring, subscription, transfers, direction, mark);
     }
 
     public TransactionFilter inAccounts(List<Long> accounts) {
         return new TransactionFilter(range, new Slice(slice.currency(), accounts), kind, category, uncategorized,
-                merchant, search, recurring, subscription, transfers, direction);
+                merchant, search, recurring, subscription, transfers, direction, mark);
     }
 
     public TransactionFilter matching(String text) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant,
-                Optional.ofNullable(text).map(String::strip).filter(s -> !s.isEmpty()), recurring, subscription, transfers, direction);
+                Optional.ofNullable(text).map(String::strip).filter(s -> !s.isEmpty()), recurring, subscription, transfers, direction, mark);
     }
 
     public TransactionFilter recurringOnly(boolean recurring) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search,
-                Optional.of(recurring), subscription, transfers, direction);
+                Optional.of(recurring), subscription, transfers, direction, mark);
     }
 
     public TransactionFilter ofSubscription(long subscriptionId) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search, recurring,
-                Optional.of(subscriptionId), transfers, direction);
+                Optional.of(subscriptionId), transfers, direction, mark);
     }
 
     public TransactionFilter ownTransfers() {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search, recurring,
-                subscription, true, direction);
+                subscription, true, direction, mark);
     }
 
     public TransactionFilter going(Direction direction) {
         return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search, recurring,
-                subscription, transfers, Optional.of(direction));
+                subscription, transfers, Optional.of(direction), mark);
+    }
+
+    public TransactionFilter marked(long markId) {
+        return new TransactionFilter(range, slice, kind, category, uncategorized, merchant, search, recurring,
+                subscription, transfers, direction, Optional.of(markId));
     }
 }

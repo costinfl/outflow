@@ -1,11 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { TransactionList, TransactionView } from '../api/types'
+import type { Mark, TransactionList, TransactionView } from '../api/types'
 import { useAccountsFilter } from '../lib/accounts'
 import { byDay, monthGrid, type Day } from '../lib/calendar'
 import { formatCompact, formatMoney, formatMonth, formatWeekday } from '../lib/format'
 import { useApi, useKept } from '../lib/useApi'
-import { isOwnTransfer, isRecurring, RecurringIcon, TransactionIcons, TransferIcon } from './TransactionIcons'
+import { MarkIcon, useMarks } from '../marks/MarksProvider'
+import { marksOf, markStyle, tintOf } from '../marks/styles'
 
 const WEEKDAYS = ['2024-01-01', '2024-01-02', '2024-01-03', '2024-01-04', '2024-01-05', '2024-01-06', '2024-01-07']
 
@@ -84,6 +85,7 @@ const ENTRIES = 3
 const cell = 'flex h-16 min-w-0 scroll-mt-[calc(var(--bar)+4rem)] flex-col gap-0.5 overflow-hidden border-b border-hairline p-1 text-left lg:h-28 lg:p-1.5'
 
 function Grid({ month, days, selected, focusFrom, focusTo, picking, onDay }: GridProps & { days: Map<string, Day<TransactionView>> }) {
+  const { marks, hidden } = useMarks()
   return (
     <div data-grid className="grid grid-cols-7">
       {monthGrid(month).map((date, i) => {
@@ -104,13 +106,13 @@ function Grid({ month, days, selected, focusFrom, focusTo, picking, onDay }: Gri
             id={`day-${date}`}
             type="button"
             aria-pressed={selected === date}
-            aria-label={d ? dayLabel(date, d) : formatWeekday(date, true)}
+            aria-label={d ? dayLabel(date, d, dayMarks(d, marks, hidden)) : formatWeekday(date, true)}
             onClick={() => onDay(date)}
             className={`${cell} ${tint || 'hover:bg-surface'} hover:ring-1 hover:ring-hairline hover:ring-inset`}
           >
             {number}
-            {d && <PhoneDay d={d} />}
-            {d && <DesktopDay d={d} />}
+            {d && <PhoneDay d={d} marks={dayMarks(d, marks, hidden)} />}
+            {d && <DesktopDay d={d} marks={marks} hidden={hidden} />}
           </button>
         )
       })}
@@ -118,23 +120,27 @@ function Grid({ month, days, selected, focusFrom, focusTo, picking, onDay }: Gri
   )
 }
 
-function dayLabel(date: string, d: Day<TransactionView>): string {
+type Hidden = ReadonlySet<number>
+
+/** The different marks among some transactions, in the order of the legend. */
+function dayMarks(d: { items: TransactionView[] }, marks: Mark[], hidden: Hidden): Mark[] {
+  const on = new Set(d.items.flatMap((t) => marksOf(t, marks, hidden)))
+  return marks.filter((m) => on.has(m))
+}
+
+function dayLabel(date: string, d: Day<TransactionView>, marks: Mark[]): string {
   const net = d.items[0] ? formatMoney(d.netMinor, d.items[0].currency) : ''
-  const kinds = [
-    ...(d.items.some(isRecurring) ? ['recurring'] : []),
-    ...(d.items.some(isOwnTransfer) ? ['between my accounts'] : []),
-  ]
-  return [formatWeekday(date, true), `${d.items.length} ${d.items.length === 1 ? 'transaction' : 'transactions'}`, `net ${net}`, ...kinds].join(', ')
+  return [formatWeekday(date, true), `${d.items.length} ${d.items.length === 1 ? 'transaction' : 'transactions'}`, `net ${net}`, ...marks.map((m) => m.name)].join(', ')
 }
 
 /** Phones: which kinds of payments there were, and the day's net. */
-function PhoneDay({ d }: { d: Day<TransactionView> }) {
-  const recurring = d.items.some(isRecurring)
+function PhoneDay({ d, marks }: { d: Day<TransactionView>; marks: Mark[] }) {
   return (
     <span className="flex min-h-0 flex-1 flex-col justify-between lg:hidden">
       <span className="flex gap-0.5 text-ink-2">
-        {recurring && <RecurringIcon />}
-        {d.items.some(isOwnTransfer) && <TransferIcon />}
+        {marks.slice(0, 3).map((m) => (
+          <MarkIcon key={m.id} mark={m} />
+        ))}
       </span>
       <span className={`truncate text-[11px] leading-4 tabular-nums ${d.netMinor > 0 ? 'text-good' : 'text-ink'}`}>
         {formatCompact(d.netMinor, d.items[0]!.currency)}
@@ -144,27 +150,35 @@ function PhoneDay({ d }: { d: Day<TransactionView> }) {
 }
 
 /** Desktop: the day's largest transactions by name, rounded; the exact amounts are in the day's list. */
-function DesktopDay({ d }: { d: Day<TransactionView> }) {
+function DesktopDay({ d, marks, hidden: off }: { d: Day<TransactionView>; marks: Mark[]; hidden: Hidden }) {
   // The last line says how many more there are, so one more than fits is never cut without a word.
   const shown = d.items.length > ENTRIES ? d.items.slice(0, ENTRIES - 1) : d.items
   const hidden = d.items.slice(shown.length)
   return (
     <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
-      {shown.map((t) => (
-        <span
-          key={t.id}
-          className={`flex items-center gap-1 rounded px-1 text-[11px] leading-5 ${isOwnTransfer(t) ? 'bg-transfer-track text-transfer' : 'bg-hairline/50 text-ink'}`}
-        >
-          <TransactionIcons t={t} />
-          <span className="min-w-0 flex-1 truncate">{t.merchantName}</span>
-          <span className={`tabular-nums ${t.amountMinor > 0 && !isOwnTransfer(t) ? 'text-good' : ''}`}>{formatCompact(t.amountMinor, t.currency)}</span>
-        </span>
-      ))}
+      {shown.map((t) => {
+        const own = marksOf(t, marks, off)
+        const tint = tintOf(own)
+        return (
+          <span
+            key={t.id}
+            style={tint && markStyle(tint.color)}
+            className={`flex items-center gap-1 rounded px-1 text-[11px] leading-5 text-ink ${tint ? 'mark-track' : 'bg-hairline/50'}`}
+          >
+            {own.map((m) => (
+              <MarkIcon key={m.id} mark={m} />
+            ))}
+            <span className="min-w-0 flex-1 truncate">{t.merchantName}</span>
+            <span className={`tabular-nums ${t.amountMinor > 0 && !t.transferState ? 'text-good' : ''}`}>{formatCompact(t.amountMinor, t.currency)}</span>
+          </span>
+        )
+      })}
       {hidden.length > 0 && (
         <span className="flex items-center gap-1 px-1 text-[11px] leading-5 text-muted">
           +{hidden.length} more
-          {hidden.some(isRecurring) && <RecurringIcon />}
-          {hidden.some(isOwnTransfer) && <TransferIcon />}
+          {dayMarks({ items: hidden }, marks, off).map((m) => (
+            <MarkIcon key={m.id} mark={m} />
+          ))}
         </span>
       )}
     </span>

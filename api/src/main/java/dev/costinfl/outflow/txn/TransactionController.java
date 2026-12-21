@@ -71,7 +71,8 @@ public class TransactionController {
             @Parameter(description = "true: only transfers between the user's own accounts")
             @RequestParam(defaultValue = "false") boolean transfers,
             @Parameter(description = "Only money out, or only money in")
-            @RequestParam(required = false) TransactionFilter.Direction direction) {
+            @RequestParam(required = false) TransactionFilter.Direction direction,
+            @Parameter(description = "Only transactions showing this mark") @RequestParam(required = false) Long mark) {
         Slice slice;
         try {
             slice = currencies.slice(currency, accounts);
@@ -92,6 +93,7 @@ public class TransactionController {
         if (subscription != null) f = f.ofSubscription(subscription);
         if (transfers) f = f.ownTransfers();
         if (direction != null) f = f.going(direction);
+        if (mark != null) f = f.marked(mark);
         var items = transactions.list(f);
         // The same as Scope.MINE: a shared expense counts with the user's share only, as in every figure.
         long sum = items.stream().mapToLong(t -> t.amountMinor() + t.sharedMinor() - t.repaidMinor()).sum();

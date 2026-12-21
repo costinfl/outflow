@@ -5,8 +5,8 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP8.2** — pay periods and the statistics panel |
-| Next | **CP8.3** — marks: "mark all similar", Family (then CP8.4 upcoming payments) |
+| Last completed | **CP8.3** — marks: "mark all similar", Family |
+| Next | **CP8.4** — upcoming payments in the calendar (last of M8) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M8 — calendar view (approved plan)
@@ -18,11 +18,29 @@ count in totals.
 
 - CP8.1 date ranges and the calendar page (done).
 - CP8.2 pay days (V23), the period in focus and its statistics panel, each figure equal to its drill-through (done).
-- CP8.3 marks (V24): colour and icon per merchant or per transaction, "Family" predefined, undo.
+- CP8.3 marks (V24): colour and icon per merchant or per transaction, "Family" predefined, undo (done).
 - CP8.4 upcoming payments from confirmed recurring ones.
 
 Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
 the 24th falls in the earlier period; a picked range covers it.
+
+## CP8.3 — done
+
+529 backend tests green (10 new), 42 web (3 new); typecheck, build and demo build green. Checked in Chromium against the API
+(anonymized ING sample), 390 px and desktop, light and dark: mark everything from a person, undo, one transaction on its
+own, a new mark, restyle, delete, hide from the calendar.
+
+- **Tables** (V24): `mark` (name, colour and icon by name, never a value), `merchant_mark` ("all from this person or shop",
+  past and future), `transaction_mark` ("only this one"; NULL = no mark, whatever the merchant has). `mark/` slice.
+- **Which one shows** (`Scope.MARK`, `TransactionView.markId`): the transaction's own, else "Between my accounts", else its
+  merchant's. "Recurring" is an icon beside it. Those two are put on by the app; the user can only restyle them.
+- **User decisions:** nothing derived writes the mark tables. A posted row keeps the answer given on its pending row, and an
+  alias takes a mark along to a merchant that has none.
+- **No figure changes:** Home, spent and income are the same with or without marks (tested). The panel has a line per mark,
+  out and in, each opening its list (`mark=` with `direction=` on the transactions endpoint).
+- **Web** (`web/src/marks/`): "Mark" on any opened transaction, in the calendar and in Transactions. The legend hides or
+  shows a mark (kept in the browser) and opens "Edit marks". Colours are the validated reference palette, light and dark,
+  always with an icon and a name.
 
 ## CP8.2 — done
 

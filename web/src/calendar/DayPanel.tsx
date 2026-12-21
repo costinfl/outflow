@@ -22,10 +22,18 @@ export function DayPanel({ day, version, categories, onChanged, onClose }: {
   )
   const list = useKept(state)
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
+  // On the window: saving an edit removes the button that had the focus, and Escape must still close the day.
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close.current()
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [])
   return (
-    <div className="space-y-3" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <div className="space-y-3">
       <header className="flex items-center justify-between gap-3">
-        <h2 ref={heading} tabIndex={-1} className="text-base font-semibold text-ink outline-none">
+        <h2 ref={heading} tabIndex={-1} className="text-base font-semibold text-ink outline-none!">
           {formatWeekday(day, true)}
         </h2>
         <button type="button" onClick={onClose} aria-label="Close" className="-m-2 size-10 text-xl leading-none text-muted hover:text-ink">

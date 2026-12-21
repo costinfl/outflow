@@ -260,6 +260,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["marks"];
+        put?: never;
+        post: operations["createMark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["editMark"];
+        post?: never;
+        delete: operations["deleteMark"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/merchants": {
         parameters: {
             query?: never;
@@ -303,6 +335,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merchants/{id}/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unmarkMerchant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -687,6 +735,38 @@ export interface paths {
         put: operations["set"];
         post?: never;
         delete: operations["clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/{id}/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transactionMark"];
+        put: operations["setMark"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/{id}/mark/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoMark"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1259,6 +1339,61 @@ export interface components {
             /** Format: int64 */
             yearlyMinor: number;
         };
+        Mark: {
+            /** @description Put on by the app (recurring, between own accounts): can be restyled, not assigned */
+            automatic: boolean;
+            /**
+             * @description The predefined ones; absent for the user's own
+             * @enum {string}
+             */
+            code?: "RECURRING" | "OWN_TRANSFER" | "FAMILY";
+            /** @enum {string} */
+            color: "BLUE" | "ORANGE" | "AQUA" | "YELLOW" | "MAGENTA" | "GREEN" | "VIOLET" | "RED" | "GRAY";
+            /** @enum {string} */
+            icon: "REPEAT" | "TRANSFER" | "HEART" | "PERSON" | "HOME" | "CAR" | "GIFT" | "STAR" | "PLANE" | "TOOL" | "BOOK" | "CART" | "HEALTH" | "PET" | "FLAG";
+            /** Format: int64 */
+            id: number;
+            /** @description The people and shops it is on */
+            merchants: components["schemas"]["MarkedMerchant"][];
+            name: string;
+            /**
+             * Format: int32
+             * @description Transactions it was put on one by one
+             */
+            singles: number;
+        };
+        MarkChange: {
+            /** @description Send it to .../mark/undo to go back */
+            before: components["schemas"]["MarkChoice"];
+            transaction: components["schemas"]["TransactionView"];
+        };
+        MarkChoice: {
+            /**
+             * Format: int64
+             * @description The mark on everything from its merchant
+             */
+            merchantMarkId?: number;
+            /** @description This transaction has its own answer */
+            single: boolean;
+            /**
+             * Format: int64
+             * @description Its own mark; absent with single = true means it has none, whatever its merchant has
+             */
+            singleMarkId?: number;
+        };
+        MarkStyle: {
+            /** @enum {string} */
+            color: "BLUE" | "ORANGE" | "AQUA" | "YELLOW" | "MAGENTA" | "GREEN" | "VIOLET" | "RED" | "GRAY";
+            /** @enum {string} */
+            icon: "REPEAT" | "TRANSFER" | "HEART" | "PERSON" | "HOME" | "CAR" | "GIFT" | "STAR" | "PLANE" | "TOOL" | "BOOK" | "CART" | "HEALTH" | "PET" | "FLAG";
+            /** @description 1–40 characters, unique */
+            name: string;
+        };
+        MarkedMerchant: {
+            /** Format: int64 */
+            merchantId: number;
+            name: string;
+        };
         MerchantAmount: {
             /** Format: int64 */
             amountMinor: number;
@@ -1424,6 +1559,14 @@ export interface components {
             /** Format: int64 */
             spentMinor: number;
         };
+        PeriodMark: {
+            /** Format: int64 */
+            inMinor: number;
+            /** Format: int64 */
+            markId: number;
+            /** Format: int64 */
+            outMinor: number;
+        };
         PeriodStats: {
             /** @description The largest spending categories, largest first */
             categories: components["schemas"]["PeriodCategory"][];
@@ -1438,6 +1581,8 @@ export interface components {
              * @description Income less spending; may be negative
              */
             leftMinor: number;
+            /** @description Money with each of the user's marks, already in the figures above where it is spending or income; own-account transfers are not here */
+            marks: components["schemas"]["PeriodMark"][];
             /**
              * Format: int64
              * @description Spent on confirmed or ended recurring payments
@@ -1711,6 +1856,15 @@ export interface components {
             /** Format: int64 */
             categoryId: number;
         };
+        SetMark: {
+            /** @description All from this person or shop, now and in future imports; else only this transaction */
+            applyToMerchant?: boolean;
+            /**
+             * Format: int64
+             * @description Absent = take the mark off
+             */
+            markId?: number;
+        };
         SettleInput: {
             /**
              * Format: int64
@@ -1959,6 +2113,14 @@ export interface components {
              */
             totalMinor: number;
         };
+        TransactionMarks: {
+            choice: components["schemas"]["MarkChoice"];
+            /**
+             * Format: int32
+             * @description Transactions from the same person or shop, this one included
+             */
+            similar: number;
+        };
         TransactionView: {
             /** Format: int64 */
             accountId: number;
@@ -1981,6 +2143,11 @@ export interface components {
             description: string;
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description The mark it shows (GET /api/marks); absent when none
+             */
+            markId?: number;
             merchantKey: string;
             merchantName: string;
             /**
@@ -2516,6 +2683,96 @@ export interface operations {
             };
         };
     };
+    marks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mark"][];
+                };
+            };
+        };
+    };
+    createMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkStyle"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mark"];
+                };
+            };
+        };
+    };
+    editMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkStyle"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mark"];
+                };
+            };
+        };
+    };
+    deleteMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_4: {
         parameters: {
             query?: never;
@@ -2579,6 +2836,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Explanation"];
                 };
+            };
+        };
+    };
+    unmarkMerchant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3148,6 +3425,8 @@ export interface operations {
                 transfers?: boolean;
                 /** @description Only money out, or only money in */
                 direction?: "OUT" | "IN";
+                /** @description Only transactions showing this mark */
+                mark?: number;
             };
             header?: never;
             path?: never;
@@ -3210,6 +3489,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryChange"];
+                };
+            };
+        };
+    };
+    transactionMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionMarks"];
+                };
+            };
+        };
+    };
+    setMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMark"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkChange"];
+                };
+            };
+        };
+    };
+    undoMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionView"];
                 };
             };
         };

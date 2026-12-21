@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { api, isDemo } from '../api/client'
 import type { Account, Category, TransactionList, TransactionView } from '../api/types'
-import { TransactionIcons } from '../calendar/TransactionIcons'
+import { MarkControl } from '../marks/MarkControl'
+import { MarkIcon, useMarks } from '../marks/MarksProvider'
+import { marksOf } from '../marks/styles'
 import { parseAccounts, parseCurrency, useAccountsFilter } from '../lib/accounts'
 import { parseDay } from '../lib/calendar'
 import { addMonths, cadenceWord, formatDayRange, formatMoney, formatMonth, formatMonthRange } from '../lib/format'
@@ -38,6 +40,8 @@ function PeriodTransactions() {
   const subscription = params.get('subscription')
   const transfers = params.get('transfers') === '1'
   const direction = params.get('direction') === 'OUT' ? 'OUT' : params.get('direction') === 'IN' ? 'IN' : null
+  const mark = params.get('mark')
+  const marks = useMarks()
   const q = params.get('q') ?? ''
   const accountIds = parseAccounts(params.get('accounts'))
   const currency = parseCurrency(params.get('currency'))
@@ -48,7 +52,7 @@ function PeriodTransactions() {
   const categories = useApi<Category[]>('categories', () => api.GET('/api/categories'))
   const accountsState = useApi<Account[]>('accounts', () => api.GET('/api/accounts'))
   const accountList = accountsState.kind === 'ok' ? accountsState.data : []
-  const state = useApi<TransactionList>(`tx:${params.toString()}:${version}`, () =>
+  const answer = useApi<TransactionList>(`tx:${params.toString()}:${version}:${marks.version}`, () =>
     api.GET('/api/transactions', {
       params: {
         query: {
@@ -60,6 +64,7 @@ function PeriodTransactions() {
           ...(recurring === 'true' || recurring === 'false' ? { recurring: recurring === 'true' } : {}),
           ...(subscription ? { subscription: Number(subscription) } : {}),
           ...(transfers ? { transfers } : {}),
+          ...(mark ? { mark: Number(mark) } : {}),
           ...(direction ? { direction } : {}),
           ...(q ? { q } : {}),
           ...(accountIds.length > 0 ? { accounts: accountIds } : {}),
@@ -69,6 +74,11 @@ function PeriodTransactions() {
     }),
   )
 
+
+  // After an edit the same list stays until the new one is here, so open rows (and their Undo) stay too.
+  const kept = useRef<{ filters: string; state: typeof answer }>(undefined)
+  if (answer.kind !== 'loading') kept.current = { filters: params.toString(), state: answer }
+  const state = answer.kind === 'loading' && kept.current?.filters === params.toString() ? kept.current.state : answer
 
   const categoryList = categories.kind === 'ok' ? categories.data : []
   const categoryName = (id: number | null | undefined) => categoryList.find((c) => c.id === id)?.name
@@ -94,6 +104,7 @@ function PeriodTransactions() {
   }
   if (transfers) chips.push({ label: 'Between my accounts', keys: ['transfers'] })
   if (direction) chips.push({ label: direction === 'OUT' ? 'Money out' : 'Money in', keys: ['direction'] })
+  if (mark) chips.push({ label: marks.marks.find((m) => m.id === Number(mark))?.name ?? 'One mark', keys: ['mark'] })
   if (currency) chips.push({ label: currency, keys: ['currency'] })
   if (months === 3) chips.push({ label: '3 months', keys: ['months'] })
   if (q) chips.push({ label: `“${q}”`, keys: ['q'] })
@@ -208,8 +219,15 @@ const SOURCE: Record<string, string> = {
 
 /** One transaction, opening to its details and edits; also the rows of the calendar's day. */
 export function TransactionRow({ t, categories, onChanged }: { t: TransactionView; categories: Category[]; onChanged: () => void }) {
+  const { marks } = useMarks()
   const [open, setOpen] = useState(false)
   const [choice, setChoice] = useState(t.categoryId ?? '')
+  // The row stays while its list is asked for again, e.g. after "all from this shop" on another one: follow the answer.
+  const [answered, setAnswered] = useState(t.categoryId)
+  if (answered !== t.categoryId) {
+    setAnswered(t.categoryId)
+    setChoice(t.categoryId ?? '')
+  }
   const [applyToMerchant, setApplyToMerchant] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const category = categories.find((c) => c.id === t.categoryId)
@@ -235,7 +253,9 @@ export function TransactionRow({ t, categories, onChanged }: { t: TransactionVie
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium text-ink">{t.merchantName}</span>
-            <TransactionIcons t={t} />
+            {marksOf(t, marks).map((m) => (
+              <MarkIcon key={m.id} mark={m} />
+            ))}
             {t.status === 'PENDING' && (
               <span className="shrink-0 rounded-full px-1.5 text-[11px] text-muted ring-1 ring-hairline">Pending</span>
             )}
@@ -304,6 +324,7 @@ export function TransactionRow({ t, categories, onChanged }: { t: TransactionVie
             Save
           </button>
           {status && <p className="text-xs text-ink-2">{status}</p>}
+          <MarkControl t={t} />
           <Recurring t={t} onChanged={onChanged} />
           <SplitExpense t={t} onChanged={onChanged} />
         </div>

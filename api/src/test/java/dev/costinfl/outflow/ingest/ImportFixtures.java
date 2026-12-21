@@ -27,6 +27,7 @@ public final class ImportFixtures {
         jdbc.execute("TRUNCATE pay_day, review_skip, soft_match_review, transfer_decision, fx_rate, iou_payment, iou, split_settlement, expense_split_person, expense_split, subscription_split, subscription_alert, subscription_rejection, subscription, transfer_pair, transaction_source, transaction, raw_row, statement_file, "
                 + "account, merchant "
                 + "RESTART IDENTITY CASCADE");
+        jdbc.update("DELETE FROM mark WHERE code IS NULL");
         jdbc.update("DELETE FROM merchant_alias WHERE source = 'USER'");
         jdbc.update("DELETE FROM category_rule WHERE source = 'USER'");
     }

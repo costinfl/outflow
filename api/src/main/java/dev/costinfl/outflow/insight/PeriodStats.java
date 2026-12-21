@@ -24,7 +24,15 @@ public record PeriodStats(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The largest spending categories, largest first")
         List<PeriodCategory> categories,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Spent in the categories not listed") long restMinor,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int restCount) {
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int restCount,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Money with each of the user's marks, already in "
+                + "the figures above where it is spending or income; own-account transfers are not here")
+        List<PeriodMark> marks) {
+
+    public record PeriodMark(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long markId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long outMinor,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long inMinor) {}
 
     public record PeriodCategory(
             @Schema(description = "Absent for uncategorized spending") Long categoryId,

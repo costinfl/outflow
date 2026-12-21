@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { api, isDemo } from '../api/client'
 import type { Inbox } from '../api/types'
 import { useApi } from '../lib/useApi'
+import { MarksProvider } from '../marks/MarksProvider'
 import { DESTINATIONS, MORE_ICON } from './nav'
 import { ThemeSwitch } from './ThemeSwitch'
 
@@ -62,7 +63,9 @@ export function Shell() {
           </Link>
         </header>
         <main className={`mx-auto w-full px-4 pt-3 pb-28 lg:px-8 lg:pt-8 lg:pb-12 ${width}`}>
-          <Outlet />
+          <MarksProvider>
+            <Outlet />
+          </MarksProvider>
         </main>
       </div>
 

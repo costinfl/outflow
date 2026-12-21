@@ -237,7 +237,18 @@ public class InsightService {
                 sum(Scope.OWN_TRANSFER + " AND " + Scope.OUT, range, slice, "-" + Scope.MINE),
                 sum(Scope.OWN_TRANSFER + " AND " + Scope.IN, range, slice, Scope.MINE),
                 ranked.stream().limit(TOP).toList(),
-                rest.stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum(), rest.size());
+                rest.stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum(), rest.size(),
+                marks(range, slice));
+    }
+
+    /** Money out and in per mark; "between my accounts" has its own figures. */
+    private List<PeriodStats.PeriodMark> marks(DateRange range, Slice slice) {
+        return jdbc.query("SELECT k.id, coalesce(sum(-" + Scope.MINE + ") FILTER (WHERE " + Scope.OUT + "), 0), "
+                        + "coalesce(sum(" + Scope.MINE + ") FILTER (WHERE " + Scope.IN + "), 0) FROM transaction t JOIN mark k ON k.id = "
+                        + Scope.MARK + " WHERE k.code IS DISTINCT FROM 'OWN_TRANSFER' AND " + Scope.PERIOD + " AND " + Scope.SLICE
+                        + " GROUP BY k.id ORDER BY k.code IS NULL, k.id",
+                (rs, i) -> new PeriodStats.PeriodMark(rs.getLong(1), rs.getLong(2), rs.getLong(3)),
+                slice.args(range.from(), range.toExclusive()));
     }
 
     private long sum(String scope, DateRange range, Slice slice, String expression) {

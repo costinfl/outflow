@@ -1,5 +1,5 @@
 import type { GetPath, GetResponse } from '../api/types'
-import { demoAccountsInclude, demoCategory, demoCalendar, demoStats, demoTransactions } from './ledger'
+import { demoAccountsInclude, demoCategory, demoCalendar, demoMarks, demoStats, demoTransactionMark, demoTransactions } from './ledger'
 import { demoCommitted, demoRecurring } from './recurring'
 
 /**
@@ -83,6 +83,8 @@ export const fixtures: { [P in GetPath]: Fixture<GetResponse<P>> } = {
     categorySource: 'KEYWORD',
   },
   '/api/transactions': demoTransactions,
+  '/api/transactions/{id}/mark': demoTransactionMark,
+  '/api/marks': demoMarks,
   '/api/calendar': demoCalendar,
   '/api/calendar/stats': demoStats,
   '/api/subscriptions': (url) =>

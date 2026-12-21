@@ -4,6 +4,7 @@ import dev.costinfl.outflow.category.CategoryService;
 import dev.costinfl.outflow.ingest.parse.Iban;
 import dev.costinfl.outflow.merchant.normalize.Alias;
 import dev.costinfl.outflow.merchant.normalize.MerchantNormalizer;
+import dev.costinfl.outflow.mark.MarkService;
 import dev.costinfl.outflow.recurring.SubscriptionService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -56,13 +57,15 @@ public class MerchantController {
     private final MerchantService merchants;
     private final CategoryService categories;
     private final SubscriptionService subscriptions;
+    private final MarkService marks;
 
     public MerchantController(JdbcTemplate jdbc, MerchantService merchants, CategoryService categories,
-            SubscriptionService subscriptions) {
+            SubscriptionService subscriptions, MarkService marks) {
         this.jdbc = jdbc;
         this.merchants = merchants;
         this.categories = categories;
         this.subscriptions = subscriptions;
+        this.marks = marks;
     }
 
     @GetMapping
@@ -111,7 +114,7 @@ public class MerchantController {
         jdbc.update("DELETE FROM merchant_alias WHERE match_type = ? AND pattern = ?", alias.matchType().name(), alias.pattern());
         jdbc.update("INSERT INTO merchant_alias (match_type, pattern, merchant_key, source) VALUES (?, ?, ?, 'USER')",
                 alias.matchType().name(), alias.pattern(), alias.merchantKey());
-        int moved = merchants.reassignAll();
+        int moved = marks.following(merchants::reassignAll);
         int recategorized = categories.categorizeAll();
         subscriptions.refreshNow();
         return new AliasResult(moved, recategorized);
