@@ -1,5 +1,7 @@
 package dev.costinfl.outflow.insight;
 
+import dev.costinfl.outflow.recurring.ExpectedCharges;
+import dev.costinfl.outflow.recurring.ExpectedCharges.ExpectedCharge;
 import dev.costinfl.outflow.txn.Currencies;
 import dev.costinfl.outflow.txn.DateRange;
 import dev.costinfl.outflow.txn.Slice;
@@ -32,8 +34,11 @@ public class CalendarController {
     private final InsightService insights;
     private final PayDayService payDays;
     private final Currencies currencies;
+    private final ExpectedCharges expected;
 
-    public CalendarController(InsightService insights, PayDayService payDays, Currencies currencies) {
+    public CalendarController(InsightService insights, PayDayService payDays, Currencies currencies,
+            ExpectedCharges expected) {
+        this.expected = expected;
         this.insights = insights;
         this.payDays = payDays;
         this.currencies = currencies;
@@ -68,6 +73,19 @@ public class CalendarController {
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         }
+    }
+
+    /**
+     * Confirmed recurring payments and income due after each account's last transaction, up to 3 months ahead. They are
+     * guesses about the future: no figure includes them.
+     */
+    @GetMapping("/expected")
+    public List<ExpectedCharge> expected(
+            @Parameter(description = "ISO currency; absent = the main currency of the accounts (most transactions)")
+            @RequestParam(required = false) String currency,
+            @Parameter(description = "Account ids to include (accounts filter); absent = all accounts")
+            @RequestParam(required = false) List<Long> accounts) {
+        return expected.list(slice(currency, accounts));
     }
 
     /** Replaces the pay days. */

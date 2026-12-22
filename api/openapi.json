@@ -376,6 +376,34 @@
         "required" : [ "same" ],
         "type" : "object"
       },
+      "ExpectedCharge" : {
+        "properties" : {
+          "amountKind" : {
+            "description" : "VARIABLE: about this much",
+            "enum" : [ "FIXED", "VARIABLE" ],
+            "type" : "string"
+          },
+          "amountMinor" : {
+            "description" : "Signed minor units; negative = money out",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "date" : {
+            "description" : "The day it is due",
+            "format" : "date",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "subscriptionId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "amountKind", "amountMinor", "date", "name", "subscriptionId" ],
+        "type" : "object"
+      },
       "ExpenseSplit" : {
         "properties" : {
           "amountMinor" : {
@@ -2675,6 +2703,48 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/CalendarOverview"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "calendar" ]
+      }
+    },
+    "/api/calendar/expected" : {
+      "get" : {
+        "operationId" : "expected",
+        "parameters" : [ {
+          "description" : "ISO currency; absent = the main currency of the accounts (most transactions)",
+          "in" : "query",
+          "name" : "currency",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Account ids to include (accounts filter); absent = all accounts",
+          "in" : "query",
+          "name" : "accounts",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "array"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ExpectedCharge"
+                  },
+                  "type" : "array"
                 }
               }
             },

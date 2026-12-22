@@ -1,17 +1,21 @@
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
-import type { Category, TransactionList } from '../api/types'
+import type { Category, ExpectedCharge, TransactionList } from '../api/types'
 import { useAccountsFilter } from '../lib/accounts'
 import { formatMoney, formatWeekday } from '../lib/format'
 import { useApi, useKept } from '../lib/useApi'
+import { ExpectedList } from './ExpectedList'
 import { TransactionRow } from '../transactions/TransactionsPage'
 
 /** One day's transactions: the same rows, edits and total as the Transactions screen. */
-export function DayPanel({ day, version, categories, onChanged, onClose }: {
+export function DayPanel({ day, version, categories, expected, currency, onChanged, onClose }: {
   day: string
   version: number
   categories: Category[]
+  /** What is still to come on this day. */
+  expected: ExpectedCharge[]
+  currency: string
   onChanged: () => void
   onClose: () => void
 }) {
@@ -48,10 +52,12 @@ export function DayPanel({ day, version, categories, onChanged, onClose }: {
         <p className="text-sm text-muted">Loading…</p>
       ) : (
         <>
-          <p className="text-sm text-ink-2">
-            {list.count} {list.count === 1 ? 'transaction' : 'transactions'} · net{' '}
-            <span className="font-semibold text-ink tabular-nums">{formatMoney(list.totalMinor, list.currency)}</span>
-          </p>
+          {(list.count > 0 || expected.length === 0) && (
+            <p className="text-sm text-ink-2">
+              {list.count} {list.count === 1 ? 'transaction' : 'transactions'} · net{' '}
+              <span className="font-semibold text-ink tabular-nums">{formatMoney(list.totalMinor, list.currency)}</span>
+            </p>
+          )}
           {list.items.length > 0 && (
             <ul className="divide-y divide-hairline rounded-2xl bg-surface ring-1 ring-hairline">
               {list.items.map((t) => (
@@ -59,10 +65,18 @@ export function DayPanel({ day, version, categories, onChanged, onClose }: {
               ))}
             </ul>
           )}
-          <Link to={withFilters(`/transactions?from=${day}&to=${day}`, { period: false })} className="inline-block text-sm text-bar underline">
-            Open in Transactions
-          </Link>
+          {list.count > 0 && (
+            <Link to={withFilters(`/transactions?from=${day}&to=${day}`, { period: false })} className="inline-block text-sm text-bar underline">
+              Open in Transactions
+            </Link>
+          )}
         </>
+      )}
+      {expected.length > 0 && (
+        <section>
+          <h3 className="mb-1 text-xs font-medium text-muted">Expected, not in your statements yet</h3>
+          <ExpectedList items={expected} currency={currency} />
+        </section>
       )}
     </div>
   )

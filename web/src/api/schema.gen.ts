@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calendar/expected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["expected"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calendar/pay-days": {
         parameters: {
             query?: never;
@@ -986,6 +1002,26 @@ export interface components {
         Duplicate: {
             /** @description true: the same payment, pending then posted */
             same: boolean;
+        };
+        ExpectedCharge: {
+            /**
+             * @description VARIABLE: about this much
+             * @enum {string}
+             */
+            amountKind: "FIXED" | "VARIABLE";
+            /**
+             * Format: int64
+             * @description Signed minor units; negative = money out
+             */
+            amountMinor: number;
+            /**
+             * Format: date
+             * @description The day it is due
+             */
+            date: string;
+            name: string;
+            /** Format: int64 */
+            subscriptionId: number;
         };
         ExpenseSplit: {
             /**
@@ -2321,6 +2357,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarOverview"];
+                };
+            };
+        };
+    };
+    expected: {
+        parameters: {
+            query?: {
+                /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
+                currency?: string;
+                /** @description Account ids to include (accounts filter); absent = all accounts */
+                accounts?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpectedCharge"][];
                 };
             };
         };

@@ -6,7 +6,7 @@ import { DEMO_NOTE, MarkForm } from './MarkForm'
 import { MarkIcon, useMarks } from './MarksProvider'
 
 /** What the calendar's colours and icons mean. Tapping one stops highlighting it; "Edit" manages them. */
-export function MarkLegend() {
+export function MarkLegend({ expected }: { expected: boolean }) {
   const { marks, hidden, toggle } = useMarks()
   const dialog = useRef<HTMLDialogElement>(null)
   const [editing, setEditing] = useState(false)
@@ -26,6 +26,7 @@ export function MarkLegend() {
             <MarkIcon mark={m} label="" /> {m.name}
           </button>
         ))}
+        {expected && <span className="mx-1 shrink-0 rounded border border-dashed border-muted/50 px-1.5 text-muted">Expected</span>}
         <button
           type="button"
           aria-haspopup="dialog"

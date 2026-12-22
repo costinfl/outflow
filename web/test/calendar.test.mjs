@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDays, byDay, clampDay, countDays, daysInMonth, monthGrid, monthsBetween, parseDay, payPeriod } from '../src/lib/calendar.ts'
+import { addDays, byDay, clampDay, countDays, daysInMonth, expectedIn, monthGrid, monthsBetween, parseDay, payPeriod, shownDays } from '../src/lib/calendar.ts'
 
 test('monthsBetween crosses years and includes both ends', () => {
   assert.deepEqual(monthsBetween('2025-11', '2026-02'), ['2025-11', '2025-12', '2026-01', '2026-02'])
@@ -80,4 +80,25 @@ test('day arithmetic', () => {
   assert.equal(countDays({ from: '2026-03-10', to: '2026-03-10' }), 1)
   assert.equal(clampDay('2026-01-01', { from: '2026-02-01', to: '2026-03-01' }), '2026-02-01')
   assert.equal(clampDay('2026-04-01', { from: '2026-02-01', to: '2026-03-01' }), '2026-03-01')
+})
+
+test('expected payments: which days they fall in, never netted against each other', () => {
+  const e = [
+    { date: '2026-03-25', amountMinor: 500000 },
+    { date: '2026-04-06', amountMinor: -4999 },
+    { date: '2026-04-08', amountMinor: -21001 },
+    { date: '2026-04-10', amountMinor: -100 },
+  ]
+  const next = expectedIn(e, { from: '2026-03-25', to: '2026-04-09' })
+  assert.equal(next.items.length, 3)
+  assert.equal(next.inMinor, 500000)
+  assert.equal(next.outMinor, 26000)
+})
+
+test('the calendar goes on to the end of the next pay period only when something is expected', () => {
+  const data = { from: '2026-01-05', to: '2026-03-13' }
+  assert.deepEqual(shownDays(data, [], [10, 25]), data)
+  assert.deepEqual(shownDays(data, [{ date: '2026-04-06', amountMinor: -1 }], [10, 25]), { from: '2026-01-05', to: '2026-04-09' })
+  assert.deepEqual(shownDays(data, [{ date: '2026-04-20', amountMinor: -1 }], [10, 25]), data, 'too far ahead')
+  assert.deepEqual(shownDays(data, [{ date: '2026-04-20', amountMinor: -1 }], []), { from: '2026-01-05', to: '2026-04-30' })
 })

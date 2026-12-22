@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
-import type { CalendarOverview, Category, PeriodStats } from '../api/types'
+import type { CalendarOverview, Category, ExpectedCharge, PeriodStats } from '../api/types'
 import { AccountsFilter } from '../home/AccountsFilter'
 import { CurrencySwitch } from '../home/CurrencySwitch'
 import { useAccountsFilter } from '../lib/accounts'
-import { addDays, clampDay, countDays, monthGrid, monthsBetween, parseDay, payPeriod, type Days } from '../lib/calendar'
+import { addDays, clampDay, countDays, expectedIn, monthGrid, monthsBetween, parseDay, payPeriod, shownDays, type Days } from '../lib/calendar'
 import { formatDay } from '../lib/format'
 import { useApi, useKept } from '../lib/useApi'
 import { DayPanel } from './DayPanel'
@@ -13,6 +13,8 @@ import { Month } from './MonthGrid'
 import { PeriodBar, PeriodPanel, type PeriodControls } from './PeriodPanel'
 import { MarkLegend } from '../marks/MarkLegend'
 import { useMarks } from '../marks/MarksProvider'
+
+const NOTHING: ExpectedCharge[] = []
 
 /** The longest range the API takes at once. */
 const MAX_DAYS = 366
@@ -83,11 +85,25 @@ export function CalendarPage() {
   const c = useKept(state)
   const categories = useApi<Category[]>('categories', () => api.GET('/api/categories'))
 
-  const reach: Days | null = c?.firstDay && c.lastDay ? { from: c.firstDay, to: c.lastDay } : null
+  const expectedState = useApi<ExpectedCharge[]>(`expected:${key}:${version}`, () => api.GET('/api/calendar/expected', { params: { query } }))
+  const coming = useKept(expectedState) ?? NOTHING
+  const data: Days | null = c?.firstDay && c.lastDay ? { from: c.firstDay, to: c.lastDay } : null
+  const latest = data?.to.slice(0, 7)
+  const reach: Days | null = c && data ? shownDays(data, coming, c.payDays) : null
+  const until = reach?.to ?? ''
+  // The calendar ends with the next pay period, and so does what is expected in it.
+  const expected = useMemo(() => coming.filter((e) => e.date <= until), [coming, until])
+  // Each month gets the same list while nothing changed, so scrolling does not redraw it.
+  const expectedByMonth = useMemo(() => {
+    const months = new Map<string, ExpectedCharge[]>()
+    for (const e of expected) months.set(e.date.slice(0, 7), [...(months.get(e.date.slice(0, 7)) ?? []), e])
+    return months
+  }, [expected])
+
   const first = reach?.from.slice(0, 7)
   const last = reach?.to.slice(0, 7)
   const months = first && last ? monthsBetween(first, last) : []
-  const focusDay = reach && clampDay(focus ?? reach.to, reach)
+  const focusDay = reach && clampDay(focus ?? data!.to, reach)
   const period = picked ?? (c && focusDay ? payPeriod(focusDay, c.payDays) : null)
 
   const wanted = period ? `${period.from}:${period.to}` : ''
@@ -152,7 +168,7 @@ export function CalendarPage() {
     if (!last || !period) return
     if (day && isPhone()) reveal(`day-${day}`, 'start')
     else if (picked || focus) revealPeriod(period)
-    else reveal(`month-${last}`, 'start')
+    else reveal(`month-${latest}`, 'start')
   }, [first, last])
 
   // Phones: the sheet covers the lower part, so the chosen week moves up to stay visible above it.
@@ -207,9 +223,9 @@ export function CalendarPage() {
   latestTap.current = tapDay
   const onDay = useCallback((date: string) => latestTap.current(date), [])
   const showLatest = () => {
-    if (!reach) return
-    if (!picked) setFocus(reach.to)
-    reveal(`month-${reach.to.slice(0, 7)}`, 'start')
+    if (!data) return
+    if (!picked) setFocus(data.to)
+    reveal(`month-${latest}`, 'start')
   }
   const latestShow = useRef(showLatest)
   latestShow.current = showLatest
@@ -237,6 +253,9 @@ export function CalendarPage() {
     reach && {
       period,
       picked: picked != null,
+      expected: expectedIn(expected, period),
+      ahead: period.from > data!.to,
+      currency: c!.currency,
       ...(period.from > reach.from ? { onPrevious: () => step(addDays(period.from, -1)) } : {}),
       ...(period.to < reach.to ? { onNext: () => step(addDays(period.to, 1)) } : {}),
       onPick: () => {
@@ -278,7 +297,7 @@ export function CalendarPage() {
             </button>
           </p>
         ) : (
-          <MarkLegend />
+          <MarkLegend expected={expected.length > 0} />
         )}
       </div>
       {!c && <p className="py-12 text-center text-muted">Loading…</p>}
@@ -305,8 +324,10 @@ export function CalendarPage() {
                   focusFrom={shares ? shown.from : ''}
                   focusTo={shares ? shown.to : ''}
                   picking={picking != null}
+                  expected={expectedByMonth.get(m)}
+                  currency={c.currency}
                   onDay={onDay}
-                  onLatest={m === last ? undefined : onLatest}
+                  onLatest={m === latest ? undefined : onLatest}
                 />
               )
             })}
@@ -321,6 +342,8 @@ export function CalendarPage() {
                 day={day}
                 version={version}
                 categories={categories.kind === 'ok' ? categories.data : []}
+                expected={expected.filter((e) => e.date === day)}
+                currency={c.currency}
                 onChanged={() => setEdits((v) => v + 1)}
                 onClose={closeDay}
               />

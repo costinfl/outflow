@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
-import type { Mark, TransactionList, TransactionView } from '../api/types'
+import type { ExpectedCharge, Mark, TransactionList, TransactionView } from '../api/types'
 import { useAccountsFilter } from '../lib/accounts'
 import { byDay, monthGrid, type Day } from '../lib/calendar'
 import { formatCompact, formatMoney, formatMonth, formatWeekday } from '../lib/format'
@@ -19,6 +19,9 @@ type GridProps = {
   focusTo: string
   /** Choosing a range: every day can be tapped, also those without transactions. */
   picking: boolean
+  /** This month's payments and income still to come. */
+  expected?: ExpectedCharge[]
+  currency: string
   onDay: (day: string) => void
 }
 
@@ -60,6 +63,8 @@ export const Month = memo(function Month({ version, onLatest, ...grid }: GridPro
   )
 })
 
+const NOTHING: ExpectedCharge[] = []
+const NO_DAY: Day<TransactionView> = { items: [], netMinor: 0 }
 const NONE = new Map<string, Day<TransactionView>>()
 
 function LoadedMonth({ version, ...props }: GridProps & { version: number }) {
@@ -84,13 +89,14 @@ function LoadedMonth({ version, ...props }: GridProps & { version: number }) {
 const ENTRIES = 3
 const cell = 'flex h-16 min-w-0 scroll-mt-[calc(var(--bar)+4rem)] flex-col gap-0.5 overflow-hidden border-b border-hairline p-1 text-left lg:h-28 lg:p-1.5'
 
-function Grid({ month, days, selected, focusFrom, focusTo, picking, onDay }: GridProps & { days: Map<string, Day<TransactionView>> }) {
+function Grid({ month, days, selected, focusFrom, focusTo, picking, expected = NOTHING, currency, onDay }: GridProps & { days: Map<string, Day<TransactionView>> }) {
   const { marks, hidden } = useMarks()
   return (
     <div data-grid className="grid grid-cols-7">
       {monthGrid(month).map((date, i) => {
         if (!date) return <div key={i} className={cell} />
-        const d = days.get(date)
+        const due = expected.filter((e) => e.date === date)
+        const d = days.get(date) ?? (due.length > 0 ? NO_DAY : undefined)
         const number = <span className={`text-xs tabular-nums ${d ? 'text-ink-2' : 'text-muted'}`}>{Number(date.slice(8))}</span>
         const inFocus = date >= focusFrom && date <= focusTo
         const tint = selected === date ? 'bg-bar-track ring-2 ring-bar ring-inset' : inFocus ? 'bg-focus' : ''
@@ -106,13 +112,13 @@ function Grid({ month, days, selected, focusFrom, focusTo, picking, onDay }: Gri
             id={`day-${date}`}
             type="button"
             aria-pressed={selected === date}
-            aria-label={d ? dayLabel(date, d, dayMarks(d, marks, hidden)) : formatWeekday(date, true)}
+            aria-label={d ? dayLabel(date, d, due, currency, dayMarks(d, marks, hidden)) : formatWeekday(date, true)}
             onClick={() => onDay(date)}
             className={`${cell} ${tint || 'hover:bg-surface'} hover:ring-1 hover:ring-hairline hover:ring-inset`}
           >
             {number}
-            {d && <PhoneDay d={d} marks={dayMarks(d, marks, hidden)} />}
-            {d && <DesktopDay d={d} marks={marks} hidden={hidden} />}
+            {d && <PhoneDay d={d} due={due} currency={currency} marks={dayMarks(d, marks, hidden)} recurring={recurringMark(marks, hidden)} />}
+            {d && <DesktopDay d={d} due={due} currency={currency} marks={marks} hidden={hidden} />}
           </button>
         )
       })}
@@ -128,32 +134,52 @@ function dayMarks(d: { items: TransactionView[] }, marks: Mark[], hidden: Hidden
   return marks.filter((m) => on.has(m))
 }
 
-function dayLabel(date: string, d: Day<TransactionView>, marks: Mark[]): string {
-  const net = d.items[0] ? formatMoney(d.netMinor, d.items[0].currency) : ''
-  return [formatWeekday(date, true), `${d.items.length} ${d.items.length === 1 ? 'transaction' : 'transactions'}`, `net ${net}`, ...marks.map((m) => m.name)].join(', ')
+const recurringMark = (marks: Mark[], hidden: Hidden) => marks.find((m) => m.code === 'RECURRING' && !hidden.has(m.id))
+
+function dayLabel(date: string, d: Day<TransactionView>, due: ExpectedCharge[], currency: string, marks: Mark[]): string {
+  return [
+    formatWeekday(date, true),
+    ...(d.items.length > 0
+      ? [`${d.items.length} ${d.items.length === 1 ? 'transaction' : 'transactions'}`, `net ${formatMoney(d.netMinor, currency)}`]
+      : []),
+    ...marks.map((m) => m.name),
+    ...due.map((e) => `expected: ${e.name} ${formatMoney(e.amountMinor, currency)}`),
+  ].join(', ')
 }
 
-/** Phones: which kinds of payments there were, and the day's net. */
-function PhoneDay({ d, marks }: { d: Day<TransactionView>; marks: Mark[] }) {
+type DayProps = { d: Day<TransactionView>; due: ExpectedCharge[]; currency: string; marks: Mark[] }
+
+/** Phones: which kinds of payments there were, and the day's net; in a dashed box when it is all still expected. */
+function PhoneDay({ d, due, currency, marks, recurring }: DayProps & { recurring?: Mark }) {
+  const expectedOnly = d.items.length === 0
   return (
     <span className="flex min-h-0 flex-1 flex-col justify-between lg:hidden">
       <span className="flex gap-0.5 text-ink-2">
         {marks.slice(0, 3).map((m) => (
           <MarkIcon key={m.id} mark={m} />
         ))}
+        {due.length > 0 && recurring && !marks.includes(recurring) && (
+          <span className="flex opacity-60">
+            <MarkIcon mark={recurring} />
+          </span>
+        )}
       </span>
-      <span className={`truncate text-[11px] leading-4 tabular-nums ${d.netMinor > 0 ? 'text-good' : 'text-ink'}`}>
-        {formatCompact(d.netMinor, d.items[0]!.currency)}
+      <span className={`truncate text-[11px] leading-4 tabular-nums ${expectedOnly ? 'self-start rounded border border-dashed border-muted/50 px-0.5 text-muted' : d.netMinor > 0 ? 'text-good' : 'text-ink'}`}>
+        {expectedOnly ? formatCompact(due.reduce((sum, e) => sum + e.amountMinor, 0), currency) : formatCompact(d.netMinor, currency)}
       </span>
     </span>
   )
 }
 
 /** Desktop: the day's largest transactions by name, rounded; the exact amounts are in the day's list. */
-function DesktopDay({ d, marks, hidden: off }: { d: Day<TransactionView>; marks: Mark[]; hidden: Hidden }) {
+function DesktopDay({ d, due, currency, marks, hidden: off }: DayProps & { hidden: Hidden }) {
   // The last line says how many more there are, so one more than fits is never cut without a word.
-  const shown = d.items.length > ENTRIES ? d.items.slice(0, ENTRIES - 1) : d.items
+  const room = d.items.length + due.length > ENTRIES ? ENTRIES - 1 : ENTRIES
+  const shown = d.items.slice(0, room)
+  const shownDue = due.slice(0, room - shown.length)
   const hidden = d.items.slice(shown.length)
+  const hiddenDue = due.length - shownDue.length
+  const recurring = recurringMark(marks, off)
   return (
     <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
       {shown.map((t) => {
@@ -173,9 +199,20 @@ function DesktopDay({ d, marks, hidden: off }: { d: Day<TransactionView>; marks:
           </span>
         )
       })}
-      {hidden.length > 0 && (
+      {shownDue.map((e) => (
+        <span
+          key={`${e.subscriptionId}:${e.date}`}
+          title={`Expected: ${e.name}`}
+          className="flex items-center gap-1 rounded border border-dashed border-muted/50 px-[3px] text-[11px] leading-[18px] text-muted"
+        >
+          {recurring && <MarkIcon mark={recurring} />}
+          <span className="min-w-0 flex-1 truncate">{e.name}</span>
+          <span className="tabular-nums">{formatCompact(e.amountMinor, currency)}</span>
+        </span>
+      ))}
+      {hidden.length + hiddenDue > 0 && (
         <span className="flex items-center gap-1 px-1 text-[11px] leading-5 text-muted">
-          +{hidden.length} more
+          +{hidden.length + hiddenDue} more
           {dayMarks({ items: hidden }, marks, off).map((m) => (
             <MarkIcon key={m.id} mark={m} />
           ))}

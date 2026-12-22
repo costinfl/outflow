@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api, isDemo } from '../api/client'
-import type { CalendarOverview, PeriodStats } from '../api/types'
+import type { CalendarOverview, ExpectedCharge, PeriodStats } from '../api/types'
 import { useAccountsFilter } from '../lib/accounts'
 import type { Days } from '../lib/calendar'
 import { formatDay, formatDayRange, formatMoney } from '../lib/format'
@@ -9,11 +9,17 @@ import { daysLink } from '../lib/links'
 import { MarkIcon, useMarks } from '../marks/MarksProvider'
 import { primary, secondary } from '../lib/ui'
 import type { Loadable } from '../lib/useApi'
+import { ExpectedList } from './ExpectedList'
 
 export type PeriodControls = {
   period: Days
   /** The user picked these days, instead of the pay period in focus. */
   picked: boolean
+  /** What is still expected in it; no figure includes it. */
+  expected: { items: ExpectedCharge[]; outMinor: number; inMinor: number }
+  /** All of it is after the last transaction. */
+  ahead: boolean
+  currency: string
   onPrevious?: () => void
   onNext?: () => void
   onPick: () => void
@@ -41,8 +47,8 @@ export function PeriodBar({ c, stats, stale, onOpen }: { c: PeriodControls; stat
       {!c.picked && <Step label="Previous period" onClick={c.onPrevious}>‹</Step>}
       <button type="button" onClick={onOpen} aria-haspopup="true" className="min-w-0 flex-1 rounded-lg px-2 py-1 text-center">
         <span className="block text-sm font-medium text-ink">{formatDayRange(c.period.from, c.period.to)}</span>
-        <span className={`block truncate text-xs text-ink-2 tabular-nums ${stale ? 'opacity-50' : ''}`}>
-          {stats ? `spent ${formatMoney(stats.spentMinor, stats.currency)} · left ${formatMoney(stats.leftMinor, stats.currency)}` : 'Loading…'}
+        <span className={`block truncate text-xs text-ink-2 tabular-nums ${stale && !c.ahead ? 'opacity-50' : ''}`}>
+          {c.ahead ? `expected: out ${formatMoney(c.expected.outMinor, c.currency)} · in ${formatMoney(c.expected.inMinor, c.currency)}` : stats ? `spent ${formatMoney(stats.spentMinor, stats.currency)} · left ${formatMoney(stats.leftMinor, stats.currency)}` : 'Loading…'}
         </span>
       </button>
       {c.picked ? <Step label="Back to pay periods" onClick={c.onUnpick}>×</Step> : <Step label="Next period" onClick={c.onNext}>›</Step>}
@@ -78,7 +84,7 @@ export function PeriodPanel({ c, stats, state, stale, overview, onPayDays, onClo
         {partial && <p className="text-center text-xs text-muted">Your statements reach {formatDay(overview.lastDay!)}.</p>}
       </header>
 
-      {state.kind === 'error' ? (
+      {c.ahead ? null : state.kind === 'error' ? (
         <p role="alert" className="text-sm text-bad">
           Could not load these days ({state.message}).
         </p>
@@ -87,6 +93,7 @@ export function PeriodPanel({ c, stats, state, stale, overview, onPayDays, onClo
       ) : (
         <Figures s={stats} stale={stale} />
       )}
+      {(c.expected.items.length > 0 || c.ahead) && <Expected c={c} />}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
         <button type="button" onClick={c.onPick} className={secondary}>
@@ -100,6 +107,38 @@ export function PeriodPanel({ c, stats, state, stale, overview, onPayDays, onClo
       </div>
       <PayDays key={overview.payDays.join()} overview={overview} onSaved={onPayDays} />
     </div>
+  )
+}
+
+/** Apart from the figures: what the confirmed recurring payments and income still bring in these days. */
+function Expected({ c }: { c: PeriodControls }) {
+  const { items, outMinor, inMinor } = c.expected
+  const row = 'flex items-baseline justify-between gap-3 text-sm text-ink-2'
+  return (
+    <section className="space-y-2">
+      <h3 className="text-xs font-medium text-muted">{c.ahead ? 'Expected' : 'Still expected (not in the figures above)'}</h3>
+      {items.length === 0 ? (
+        <p className="text-sm text-ink-2">Nothing confirmed is due in these days.</p>
+      ) : (
+        <>
+          <ul className="space-y-0.5">
+            {inMinor > 0 && (
+              <li className={row}>
+                <span>Money in</span>
+                <span className="tabular-nums">{formatMoney(inMinor, c.currency)}</span>
+              </li>
+            )}
+            {outMinor > 0 && (
+              <li className={row}>
+                <span>Payments</span>
+                <span className="tabular-nums">{formatMoney(outMinor, c.currency)}</span>
+              </li>
+            )}
+          </ul>
+          <ExpectedList items={items} currency={c.currency} days />
+        </>
+      )}
+    </section>
   )
 }
 

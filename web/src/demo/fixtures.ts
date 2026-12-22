@@ -1,6 +1,6 @@
 import type { GetPath, GetResponse } from '../api/types'
 import { demoAccountsInclude, demoCategory, demoCalendar, demoMarks, demoStats, demoTransactionMark, demoTransactions } from './ledger'
-import { demoCommitted, demoRecurring } from './recurring'
+import { demoCommitted, demoExpected, demoRecurring } from './recurring'
 
 /**
  * Synthetic responses for the GitHub Pages demo. Never put real statement data here.
@@ -86,6 +86,7 @@ export const fixtures: { [P in GetPath]: Fixture<GetResponse<P>> } = {
   '/api/transactions/{id}/mark': demoTransactionMark,
   '/api/marks': demoMarks,
   '/api/calendar': demoCalendar,
+  '/api/calendar/expected': (url) => demoExpected(demoAccountsInclude(url, 1)),
   '/api/calendar/stats': demoStats,
   '/api/subscriptions': (url) =>
     demoRecurring(url.searchParams.get('month') ?? undefined, demoAccountsInclude(url, 1), demoAccountsInclude(url, 2)),

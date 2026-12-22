@@ -92,3 +92,21 @@ export function payPeriod(date: string, payDays: readonly number[]): Days {
   const next = starts.filter((s) => s > date).sort()[0]!
   return { from, to: addDays(next, -1) }
 }
+
+type Expected = { date: string; amountMinor: number }
+
+/** What is still expected in some days: never part of a figure, only shown next to them. */
+export function expectedIn<T extends Expected>(expected: readonly T[], { from, to }: Days): { items: T[]; outMinor: number; inMinor: number } {
+  const items = expected.filter((e) => e.date >= from && e.date <= to)
+  const sum = (sign: number) => items.reduce((total, e) => total + Math.max(0, sign * e.amountMinor), 0)
+  return { items, outMinor: sum(-1), inMinor: sum(1) }
+}
+
+/**
+ * The days the calendar shows: those with transactions, and when something is expected soon, on to the end of the pay
+ * period after the last transaction's.
+ */
+export function shownDays(data: Days, expected: readonly Expected[], payDays: readonly number[]): Days {
+  const next = payPeriod(addDays(payPeriod(data.to, payDays).to, 1), payDays).to
+  return expectedIn(expected, { from: data.from, to: next }).items.length > 0 ? { from: data.from, to: next } : data
+}

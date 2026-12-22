@@ -5,8 +5,8 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP8.3** — marks: "mark all similar", Family |
-| Next | **CP8.4** — upcoming payments in the calendar (last of M8) |
+| Last completed | **CP8.4** — upcoming payments in the calendar (M8 complete: CP8.1–8.4) |
+| Next | PR to `main` when the user asks; then "What is left" below, the user picks |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M8 — calendar view (approved plan)
@@ -19,10 +19,26 @@ count in totals.
 - CP8.1 date ranges and the calendar page (done).
 - CP8.2 pay days (V23), the period in focus and its statistics panel, each figure equal to its drill-through (done).
 - CP8.3 marks (V24): colour and icon per merchant or per transaction, "Family" predefined, undo (done).
-- CP8.4 upcoming payments from confirmed recurring ones.
+- CP8.4 upcoming payments from confirmed recurring ones (done).
 
 Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
 the 24th falls in the earlier period; a picked range covers it.
+
+## CP8.4 — done
+
+536 backend tests green (7 new), 44 web (2 new); typecheck, build and demo build green. Checked in Chromium against the API
+(anonymized ING sample: both salary parts, Digi, Vodafone, Google, Jetbrains), 390 px and desktop, light and dark.
+
+- **API:** `GET /api/calendar/expected` (`recurring/ExpectedCharges`): confirmed payments and income, each stepped by its
+  own cadence and anchor, after the last transaction of its account, up to 3 months ahead.
+- **Judged by the statements, not by today:** two due dates missed *within* an account's statements mean it stopped; dates
+  after them say nothing. So payments the system ended only because nothing was uploaded for a while are still expected;
+  those the user ended never are.
+- **Web:** dashed entries (never colour alone), the day view and a "Still expected" part of the panel with its own sums.
+  They are in no figure. The calendar goes on to the end of the next pay period when something is expected.
+- **Seen on the way, not changed:** `AlertService.checkMissed` ends confirmed payments by today's date, so on the Recurring
+  screen they show as ended when the last statement is a few months old (a new upload brings them back). Question for the
+  user: should that also wait for statements that cover the missed dates?
 
 ## CP8.3 — done
 
