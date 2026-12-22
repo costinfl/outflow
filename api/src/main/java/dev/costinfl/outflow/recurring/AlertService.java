@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>no charge by next expected + tolerance + {@value #GRACE_DAYS} days → MISSED question;</li>
  *   <li>two missed in a row → ENDED by the system (it resumes when charges return).</li>
  * </ul>
+ * Missed means the account's statements reach past the deadline without the charge, not that today does (CP8.5).
  */
 @Service
 public class AlertService {
@@ -70,16 +71,21 @@ public class AlertService {
         for (Sub s : subs) {
             int n = linkNewCharges(s);
             linked += n;
+            LocalDate asOf = coveredTo(s.accountId(), today);
+            withdrawUnproven(s, asOf);
             if (n > 0 && s.state().equals("ENDED")) {
                 // Charges resumed after the system ended it (two missed): active again.
                 jdbc.update("UPDATE subscription SET state = 'CONFIRMED', ended_by = NULL, updated_at = now() WHERE id = ?",
                         s.id());
             } else if (s.state().equals("ENDED")) {
-                continue;
+                if (s.next() == null || missedTwice(s.anchor(), s.next(), asOf)) {
+                    continue;
+                }
+                reactivate(s);
             }
             Sub now = reload(s.id());
             checkPrice(now);
-            checkMissed(now, today);
+            checkMissed(now, asOf);
         }
         return linked;
     }
@@ -151,17 +157,53 @@ public class AlertService {
         }
     }
 
-    /** Nothing by the deadline → MISSED; the next due date missed too → ended by the system. */
-    void checkMissed(Sub s, LocalDate today) {
-        if (s.next() == null || !today.isAfter(s.deadline(s.next()))) {
+    /**
+     * The day up to which a missing charge means something: the account's last transaction, never later than today. A
+     * due date past it is only a statement not uploaded yet (CP8.5).
+     */
+    private LocalDate coveredTo(long accountId, LocalDate today) {
+        LocalDate last = jdbc.queryForObject("SELECT max(booking_date) FROM transaction WHERE account_id = ? AND superseded_by IS NULL",
+                LocalDate.class, accountId);
+        return last == null || last.isAfter(today) ? today : last;
+    }
+
+    /** Two due dates in a row passed without a charge: the payment stopped. */
+    static boolean missedTwice(Anchor anchor, LocalDate next, LocalDate asOf) {
+        return asOf.isAfter(anchor.nextDue(next).plusDays(anchor.cadence().toleranceDays + GRACE_DAYS));
+    }
+
+    /** Questions about dates the statements do not cover were asked too early. The user's own answers are kept. */
+    private void withdrawUnproven(Sub s, LocalDate asOf) {
+        jdbc.update("""
+                DELETE FROM subscription_alert WHERE subscription_id = ? AND kind = 'MISSED'
+                  AND (resolution IS NULL OR resolution = 'SYSTEM_ENDED') AND due_date >= ?""",
+                s.id(), asOf.minusDays(s.cadence().toleranceDays + GRACE_DAYS));
+    }
+
+    /** Ended by the system on dates the statements do not cover: active again, with the questions that closed with it. */
+    private void reactivate(Sub s) {
+        jdbc.update("UPDATE subscription SET state = 'CONFIRMED', ended_by = NULL, updated_at = now() WHERE id = ?", s.id());
+        jdbc.update("""
+                UPDATE subscription_alert a SET resolution = NULL, resolved_at = NULL
+                WHERE a.subscription_id = ? AND a.resolution = 'SYSTEM_ENDED' AND (a.due_date >= ? OR a.transaction_id IN (
+                    SELECT t.id FROM transaction t WHERE t.subscription_id = a.subscription_id AND t.booking_date = ?))""",
+                s.id(), s.next(), s.lastSeen());
+    }
+
+    /**
+     * Nothing by the deadline → MISSED; the next due date missed too → ended by the system.
+     *
+     * @param asOf how far the statements are known, see {@link #coveredTo}
+     */
+    void checkMissed(Sub s, LocalDate asOf) {
+        if (s.next() == null || !asOf.isAfter(s.deadline(s.next()))) {
             return;
         }
         jdbc.update("""
                 INSERT INTO subscription_alert (subscription_id, kind, due_date, amount_minor)
                 VALUES (?, 'MISSED', ?, ?)
                 ON CONFLICT ON CONSTRAINT subscription_alert_due_uq DO NOTHING""", s.id(), s.next(), s.expected());
-        LocalDate following = s.anchor().nextDue(s.next());
-        if (today.isAfter(s.deadline(following))) {
+        if (missedTwice(s.anchor(), s.next(), asOf)) {
             jdbc.update("""
                     UPDATE subscription SET state = 'ENDED', ended_by = 'SYSTEM', updated_at = now() WHERE id = ?""", s.id());
             jdbc.update("""

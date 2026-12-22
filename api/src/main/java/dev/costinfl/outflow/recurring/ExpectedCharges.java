@@ -14,7 +14,8 @@ import org.springframework.stereotype.Service;
 /**
  * Confirmed recurring payments and income after the last statement (CP8.4): what is still to come, never part of any
  * figure. Each account is judged by how far its own statements reach, not by today: a due date they do not cover says
- * nothing about whether the charge came, so a payment the system ended only because time passed is still expected.
+ * nothing about whether the charge came. (AlertService ends payments by the same rule; one it ended by today's date
+ * before CP8.5 is still expected, and active again at the next upload or edit.)
  */
 @Service
 public class ExpectedCharges {
@@ -56,7 +57,7 @@ public class ExpectedCharges {
                 slice.args());
         var expected = new ArrayList<ExpectedCharge>();
         for (Row r : rows) {
-            if (stopped(r.anchor(), r.next(), r.reach())) {
+            if (AlertService.missedTwice(r.anchor(), r.next(), r.reach())) {
                 continue;
             }
             LocalDate horizon = r.reach().plusMonths(MONTHS_AHEAD);
@@ -71,10 +72,5 @@ public class ExpectedCharges {
                 .thenComparing(Comparator.comparingLong((ExpectedCharge e) -> Math.abs(e.amountMinor())).reversed())
                 .thenComparing(ExpectedCharge::subscriptionId));
         return expected;
-    }
-
-    /** Two due dates in a row missed within the statements: AlertService's rule for an ended payment. */
-    private static boolean stopped(Anchor anchor, LocalDate next, LocalDate reach) {
-        return reach.isAfter(anchor.nextDue(next).plusDays(anchor.cadence().toleranceDays + AlertService.GRACE_DAYS));
     }
 }

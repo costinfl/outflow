@@ -141,10 +141,11 @@ class ExpectedChargesTest {
     @Test
     void judgedByTheStatementsNotByToday() {
         long netflix = confirm("NETFLIX");
-        // Half a year without uploading: the system ends it, but the statements never showed a missed charge.
+        // Half a year without uploading: the statements never showed a missed charge.
         subscriptions.refresh(LocalDate.of(2027, 1, 20));
-        assertThat(jdbc.queryForObject("SELECT state || '/' || ended_by FROM subscription WHERE id = ?", String.class, netflix))
-                .isEqualTo("ENDED/SYSTEM");
+        assertThat(expected("")).hasSize(3);
+        // Ended by today's date before CP8.5, and nothing uploaded or edited since: still expected.
+        jdbc.update("UPDATE subscription SET state = 'ENDED', ended_by = 'SYSTEM' WHERE id = ?", netflix);
         assertThat(expected("")).hasSize(3);
         // What the user ended stays ended.
         jdbc.update("UPDATE subscription SET ended_by = 'USER' WHERE id = ?", netflix);

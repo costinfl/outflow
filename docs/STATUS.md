@@ -5,7 +5,7 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP8.4** — upcoming payments in the calendar (M8 complete: CP8.1–8.4) |
+| Last completed | **CP8.5** — missed charges judged by the statements (M8 complete: CP8.1–8.5) |
 | Next | PR to `main` when the user asks; then "What is left" below, the user picks |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
@@ -24,6 +24,21 @@ count in totals.
 Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
 the 24th falls in the earlier period; a picked range covers it.
 
+## CP8.5 — done
+
+540 backend tests green (4 new), 44 web; no API or web change.
+
+- **Rule (user's decision):** a confirmed payment is missed, or ended after two misses, only when its account's
+  transactions reach past the deadline (and never later than today). Months without an upload prove nothing. Another
+  account's statements do not count. DESIGN's deadline (expected + tolerance + 3 days) is unchanged.
+- **Healing:** at the next upload or edit, payments the old rule ended are active again, questions about uncovered dates
+  are withdrawn (so they can be asked when really missed), and those about covered dates reopen. The user's own endings
+  and answers are never touched.
+- **Tests:** seven existing missed-charge tests got an unrelated purchase that makes the statements cover the date they are
+  about; what they assert is unchanged. One CP8.4 assertion (that the system ends a payment by today's date) went with
+  the old rule.
+- **Same idea, not changed:** standing transfers on the Recurring screen still turn inactive by today's date.
+
 ## CP8.4 — done
 
 536 backend tests green (7 new), 44 web (2 new); typecheck, build and demo build green. Checked in Chromium against the API
@@ -36,9 +51,7 @@ the 24th falls in the earlier period; a picked range covers it.
   those the user ended never are.
 - **Web:** dashed entries (never colour alone), the day view and a "Still expected" part of the panel with its own sums.
   They are in no figure. The calendar goes on to the end of the next pay period when something is expected.
-- **Seen on the way, not changed:** `AlertService.checkMissed` ends confirmed payments by today's date, so on the Recurring
-  screen they show as ended when the last statement is a few months old (a new upload brings them back). Question for the
-  user: should that also wait for statements that cover the missed dates?
+- **Seen on the way:** confirmed payments were ended by today's date; changed in CP8.5.
 
 ## CP8.3 — done
 

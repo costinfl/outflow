@@ -35,6 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * CP5.3: prediction and alerts on confirmed subscriptions (DESIGN: Recurrence detection, step 5). Netflix 49.99 monthly
  * on the 15th (last 15 Jul, next 15 Aug) and World Class 250.00 monthly on the 3rd (last 3 Jul, next 3 Aug; missed after
  * 3 + 3 + 3 days, i.e. from 10 Aug) are confirmed. Uploads run as of 20 Jul; later checks pass their own date.
+ * A charge is only missed when the account's statements reach past its deadline (CP8.5).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfiguration.class, SubscriptionAlertsTest.FixedClock.class})
@@ -79,6 +80,12 @@ class SubscriptionAlertsTest {
             csv.append(d).append(',').append(description).append(',').append(amount).append(",RON\n");
         }
         load(csv.toString());
+    }
+
+    /** A statement with an unrelated purchase on that day, checked as of that day. */
+    void statementsReach(String day) throws Exception {
+        charges("CUMPARARE POS KAUFLAND", "-" + LocalDate.parse(day).getDayOfYear() + ".00", day);
+        subscriptions.refresh(LocalDate.parse(day));
     }
 
     long proposed(String merchantKey) {
@@ -172,11 +179,11 @@ class SubscriptionAlertsTest {
     class Missed {
 
         @Test
-        void nothingByTheDeadlineIsAskedAndStillActiveSkipsThePeriod() {
-            subscriptions.refresh(LocalDate.of(2026, 8, 9)); // deadline day: not missed yet
+        void nothingByTheDeadlineIsAskedAndStillActiveSkipsThePeriod() throws Exception {
+            statementsReach("2026-08-09"); // deadline day: not missed yet
             assertThat(card(gym, ReviewCard.Kind.MISSED_CHARGE)).isEmpty();
 
-            subscriptions.refresh(LocalDate.of(2026, 8, 10));
+            statementsReach("2026-08-10");
 
             assertThat(status(gym)).isEqualTo(Status.MISSED);
             var card = card(gym, ReviewCard.Kind.MISSED_CHARGE).orElseThrow();
@@ -186,14 +193,14 @@ class SubscriptionAlertsTest {
             assertThat(answer(card.alertId(), "STILL_ACTIVE")).isEqualTo(HttpStatus.NO_CONTENT);
 
             assertThat(sub(gym).nextExpectedDate()).isEqualTo(LocalDate.of(2026, 9, 3));
-            subscriptions.refresh(LocalDate.of(2026, 8, 20));
+            statementsReach("2026-08-20");
             assertThat(card(gym, ReviewCard.Kind.MISSED_CHARGE)).isEmpty();
             assertThat(status(gym)).isEqualTo(Status.ACTIVE);
         }
 
         @Test
         void aLateChargeAnswersItByItself() throws Exception {
-            subscriptions.refresh(LocalDate.of(2026, 8, 10));
+            statementsReach("2026-08-10");
 
             charges("WORLD CLASS", "-250.00", "2026-08-08"); // in the last statement, within the grace days
 
@@ -205,7 +212,7 @@ class SubscriptionAlertsTest {
 
         @Test
         void twoMissedInARowEndItUntilChargesResume() throws Exception {
-            subscriptions.refresh(LocalDate.of(2026, 9, 10)); // 3 Aug and 3 Sep both missed
+            statementsReach("2026-09-10"); // 3 Aug and 3 Sep both missed
 
             assertThat(sub(gym).state()).isEqualTo(State.ENDED);
             assertThat(sub(gym).endedBy()).isEqualTo(EndedBy.SYSTEM);
@@ -218,8 +225,68 @@ class SubscriptionAlertsTest {
         }
 
         @Test
+        void aDateTheStatementsDoNotCoverIsNotMissed() throws Exception {
+            // CP8.5: the last transaction is of 15 July; half a year passes without an upload.
+            subscriptions.refresh(LocalDate.of(2027, 1, 20));
+            assertThat(status(gym)).isEqualTo(Status.ACTIVE);
+            assertThat(status(netflix)).isEqualTo(Status.ACTIVE);
+            assertThat(card(gym, ReviewCard.Kind.MISSED_CHARGE)).isEmpty();
+
+            // A statement up to 20 August covers 3 August only: one missed date, a question.
+            statementsReach("2026-08-20");
+            subscriptions.refresh(LocalDate.of(2027, 1, 20));
+            assertThat(status(gym)).isEqualTo(Status.MISSED);
+            assertThat(card(gym, ReviewCard.Kind.MISSED_CHARGE).orElseThrow().dueDate()).isEqualTo(LocalDate.of(2026, 8, 3));
+            // One up to the end of September covers two: it stopped.
+            statementsReach("2026-09-30");
+            assertThat(sub(gym).endedBy()).isEqualTo(EndedBy.SYSTEM);
+        }
+
+        @Test
+        void anotherAccountsStatementsProveNothing() throws Exception {
+            long other = ImportFixtures.newAccount(jdbc, "Other");
+            uploads.importOne("other.csv", "Date,Description,Amount,Currency\r\n2026-12-01,CUMPARARE POS LIDL,-9.00,RON\r\n"
+                    .getBytes(StandardCharsets.UTF_8), Optional.of(other), Optional.empty());
+            subscriptions.refresh(LocalDate.of(2026, 12, 2));
+            assertThat(status(gym)).isEqualTo(Status.ACTIVE);
+        }
+
+        @Test
+        void paymentsEndedByTheCalendarBeforeAreActiveAgain() throws Exception {
+            // As the rule before CP8.5 left them: ended by today's date, their questions closed with them.
+            endedByTheOldRule(gym, "2026-08-03");
+            endedByTheOldRule(netflix, "2026-08-15");
+            statementsReach("2026-08-12"); // covers the gym's 3 August, not Netflix's 15 August
+
+            assertThat(sub(gym).state()).isEqualTo(State.CONFIRMED);
+            assertThat(status(gym)).as("its question is open again").isEqualTo(Status.MISSED);
+            assertThat(status(netflix)).isEqualTo(Status.ACTIVE);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_alert WHERE subscription_id = ?", Long.class, netflix))
+                    .as("asked too early: can still be asked when it is really missed").isZero();
+        }
+
+        @Test
+        void whatTheUserEndedOrAnsweredStays() throws Exception {
+            endedByTheOldRule(gym, "2026-08-03");
+            jdbc.update("UPDATE subscription SET ended_by = 'USER' WHERE id = ?", gym);
+            jdbc.update("INSERT INTO subscription_alert (subscription_id, kind, due_date, resolution) VALUES (?, 'MISSED', '2026-08-15', 'STILL_ACTIVE')",
+                    netflix);
+            subscriptions.refresh(LocalDate.of(2026, 12, 1));
+
+            assertThat(sub(gym).state()).isEqualTo(State.ENDED);
+            assertThat(jdbc.queryForObject("SELECT resolution FROM subscription_alert WHERE subscription_id = ?", String.class, netflix))
+                    .isEqualTo("STILL_ACTIVE");
+        }
+
+        void endedByTheOldRule(long id, String due) {
+            jdbc.update("UPDATE subscription SET state = 'ENDED', ended_by = 'SYSTEM' WHERE id = ?", id);
+            jdbc.update("INSERT INTO subscription_alert (subscription_id, kind, due_date, resolution, resolved_at) VALUES (?, 'MISSED', ?::date, 'SYSTEM_ENDED', now())",
+                    id, due);
+        }
+
+        @Test
         void cancelledEndsItForGood() throws Exception {
-            subscriptions.refresh(LocalDate.of(2026, 8, 10));
+            statementsReach("2026-08-10");
 
             answer(card(gym, ReviewCard.Kind.MISSED_CHARGE).orElseThrow().alertId(), "CANCELLED");
 
@@ -230,8 +297,8 @@ class SubscriptionAlertsTest {
         }
 
         @Test
-        void answersMustFitTheQuestion() {
-            subscriptions.refresh(LocalDate.of(2026, 8, 10));
+        void answersMustFitTheQuestion() throws Exception {
+            statementsReach("2026-08-10");
             long alert = card(gym, ReviewCard.Kind.MISSED_CHARGE).orElseThrow().alertId();
 
             assertThat(answer(alert, "GOT_IT")).isEqualTo(HttpStatus.BAD_REQUEST);
