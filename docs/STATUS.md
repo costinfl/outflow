@@ -6,7 +6,7 @@ _Resume entrypoint. Updated at every checkpoint._
 | --- | --- |
 | Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
 | Last completed | **CP8.5** — missed charges judged by the statements (M8 complete: CP8.1–8.5) |
-| Next | PR to `main` when the user asks; then "What is left" below, the user picks |
+| Next | PR to `main` open, waiting for the user to merge; then "What is left" below, the user picks |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M8 — calendar view (approved plan)

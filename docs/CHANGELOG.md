@@ -2,6 +2,21 @@
 
 Newest first. One entry per milestone. History only, never instructions.
 
+## M8 — calendar (2026-12-22)
+
+- **Calendar page (CP8.1):** every month with data in one scroll. A day opens its transactions, with the same edits as the
+  Transactions screen. Lists take any run of days (`from`/`to`), not only months.
+- **Pay periods (CP8.2, V23):** the days you are paid on cut time into periods (e.g. 25th–9th and 10th–24th), suggested
+  from confirmed income and set by the user. A panel shows the period in focus: income, spent, left over, recurring and the
+  rest, top categories, money moved between own accounts; each opens the list it is the total of. Any range can be picked.
+- **Marks (CP8.3, V24):** a name, colour and icon on everything from a person or shop, past and future, or on one
+  transaction; "Family" is predefined. Marks change no figure and survive re-uploads, recategorizing and aliases.
+- **Upcoming payments (CP8.4):** confirmed payments and income after the last statement, dashed, to the end of the next pay
+  period, never part of a figure.
+- **Missed charges (CP8.5):** a payment is missed, or ended after two misses, only when its account's statements reach past
+  the date. Payments ended only because nothing was uploaded are active again at the next upload or edit.
+- **Tests:** 540 backend (33 new), 44 web (16 new).
+
 ## After the plan — usability, savings exports, "I owe" (2026-11-10)
 
 - **Theme and navigation (CP7.1):** Light / Dark / System, remembered per browser and applied before first paint; a
