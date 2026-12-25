@@ -58,6 +58,22 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
   },
 ]
 
+/** Each demo payment's due dates in the three months after the demo's last transaction, 13 March (ExpectedCharges). */
+export function demoExpected(includesMain: boolean): GetResponse<'/api/calendar/expected'> {
+  if (!includesMain) return []
+  return SUBSCRIPTIONS.filter((s) => s.item.cadence === 'MONTHLY')
+    .flatMap((s) =>
+      ['04', '05', '06'].map((month) => ({
+        subscriptionId: s.item.id,
+        name: s.item.name,
+        date: `2026-${month}-${s.item.nextExpectedDate!.slice(8)}`,
+        amountMinor: s.group === 'INCOME' ? s.item.expectedAmountMinor : -s.item.expectedAmountMinor,
+        amountKind: s.item.amountKind,
+      })),
+    )
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 /**
  * Every demo subscription and all demo history belong to the Main account (id 1). Recurring income is its own group
  * and never part of the committed totals, as in RecurringService.

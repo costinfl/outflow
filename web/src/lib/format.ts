@@ -88,3 +88,30 @@ export function addMonths(yearMonth: string, months: number): string {
   const d = new Date(y!, m! - 1 + months, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
+
+/** "2026-03-10" → "Tue", or in full "Tuesday 10 March 2026" (locale order). */
+export function formatWeekday(isoDate: string, full = false): string {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  const options: Intl.DateTimeFormatOptions = full
+    ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }
+    : { weekday: 'short' }
+  return new Intl.DateTimeFormat(undefined, options).format(new Date(y!, m! - 1, d!))
+}
+
+/** A run of days: "10 Mar 2026", "25 Feb – 9 Mar 2026", "25 Dec 2025 – 9 Jan 2026" (locale order within each). */
+export function formatDayRange(from: string, to: string): string {
+  const day = (iso: string) => `${formatDay(iso)} ${iso.slice(0, 4)}`
+  if (from === to) return day(from)
+  return `${from.slice(0, 4) === to.slice(0, 4) ? formatDay(from) : day(from)} – ${day(to)}`
+}
+
+/** Rounded and without the currency, for small spaces: "-210", "+5K". The exact amount must be one tap away. */
+export function formatCompact(minor: number, currency: string): string {
+  const unit = 10 ** digitsOf(currency)
+  const abs = Math.abs(minor)
+  // Less than one unit keeps its decimals: 0.40 is not "0". From a thousand up, one decimal of "K".
+  const maximumFractionDigits = abs < unit ? digitsOf(currency) : abs < 1000 * unit ? 0 : 1
+  return new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits, signDisplay: 'exceptZero' }).format(
+    minorToDecimal(minor, currency),
+  )
+}

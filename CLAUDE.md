@@ -16,7 +16,7 @@ recurring payments for the user to confirm.
   Tests: JUnit 5, AssertJ, Testcontainers.
 - `web/` — React 19, Vite, TypeScript, Tailwind v4, react-router (hash routing, for GitHub Pages). TS client (`openapi-fetch`) typed from `api/openapi.json` via `openapi-typescript`.
 - Base package `dev.costinfl.outflow`. Packages are feature slices (`ingest`, `txn`, `merchant`,
-  `category`, `recurring`, `review`, `insight`, `split`, `system`); each owns its tables, service and controller.
+  `category`, `recurring`, `review`, `insight`, `split`, `mark`, `system`); each owns its tables, service and controller.
 
 ## Commands
 
@@ -63,6 +63,7 @@ predicates, so figures always equal their drill-through. Never compute a figure 
 `amount_minor`. Currency and the
 accounts filter are one `txn.Slice` (`Scope.SLICE`); endpoints take `accounts` ids, the web keeps `?accounts=` in the URL.
 The "last 3 months" view is a `txn.Period` (`months` = 1 or 3, `?months=3` in the URL): figures are totals over it.
+Lists take any run of days as a `txn.DateRange` (`from`/`to`, both included); a `Period` is one through `range()`.
 Count tests from `api/target/surefire-reports/TEST-*.xml`: `@Nested` classes are missing from the text summary.
 Tests truncate tables between cases (`ImportFixtures.reset`): TRUNCATE is the only way past the raw_row trigger.
 

@@ -1,9 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { api, isDemo } from '../api/client'
 import type { Account, Category, TransactionList, TransactionView } from '../api/types'
-import { parseAccounts, parseCurrency } from '../lib/accounts'
-import { addMonths, cadenceWord, formatMoney, formatMonth, formatMonthRange } from '../lib/format'
+import { MarkControl } from '../marks/MarkControl'
+import { MarkIcon, useMarks } from '../marks/MarksProvider'
+import { marksOf } from '../marks/styles'
+import { parseAccounts, parseCurrency, useAccountsFilter } from '../lib/accounts'
+import { parseDay } from '../lib/calendar'
+import { addMonths, cadenceWord, formatDayRange, formatMoney, formatMonth, formatMonthRange } from '../lib/format'
 import { useApi } from '../lib/useApi'
 import { SplitExpense } from './SplitExpense'
 
@@ -15,41 +19,53 @@ type Scope = 'SPEND' | 'INCOME' | 'ALL'
  */
 export function TransactionsPage() {
   const [params] = useSearchParams()
-  // Opened from the menu, without a month: nothing is asked of the API until there is one.
-  return /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? <MonthTransactions /> : <LatestMonth />
+  // Opened from the menu, without a month or days: nothing is asked of the API until there are some.
+  const days = parseDay(params.get('from')) && parseDay(params.get('to'))
+  return days || /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? <PeriodTransactions /> : <LatestMonth />
 }
 
-function MonthTransactions() {
+function PeriodTransactions() {
   const [params, setParams] = useSearchParams()
   const month = params.get('month') ?? ''
-  const months = params.get('months') === '3' ? 3 : 1
+  // Any run of days (the calendar's) instead of a month: ?from=2026-02-25&to=2026-03-09.
+  const from = parseDay(params.get('from'))
+  const to = parseDay(params.get('to'))
+  const range = from && to ? { from, to } : null
+  const months = !range && params.get('months') === '3' ? 3 : 1
   const scope = (params.get('scope')?.toUpperCase() ?? 'ALL') as Scope
   const category = params.get('category')
   const uncategorized = params.get('uncategorized') === '1'
   const merchant = params.get('merchant')
   const recurring = params.get('recurring')
   const subscription = params.get('subscription')
+  const transfers = params.get('transfers') === '1'
+  const direction = params.get('direction') === 'OUT' ? 'OUT' : params.get('direction') === 'IN' ? 'IN' : null
+  const mark = params.get('mark')
+  const marks = useMarks()
   const q = params.get('q') ?? ''
   const accountIds = parseAccounts(params.get('accounts'))
   const currency = parseCurrency(params.get('currency'))
+  const { withFilters } = useAccountsFilter()
   const [search, setSearch] = useState(q)
   const [version, setVersion] = useState(0)
 
   const categories = useApi<Category[]>('categories', () => api.GET('/api/categories'))
   const accountsState = useApi<Account[]>('accounts', () => api.GET('/api/accounts'))
   const accountList = accountsState.kind === 'ok' ? accountsState.data : []
-  const state = useApi<TransactionList>(`tx:${params.toString()}:${version}`, () =>
+  const answer = useApi<TransactionList>(`tx:${params.toString()}:${version}:${marks.version}`, () =>
     api.GET('/api/transactions', {
       params: {
         query: {
-          month,
-          ...(months === 3 ? { months } : {}),
+          ...(range ?? { month, ...(months === 3 ? { months } : {}) }),
           scope,
           ...(category ? { category: Number(category) } : {}),
           ...(uncategorized ? { uncategorized: true } : {}),
           ...(merchant ? { merchant: Number(merchant) } : {}),
           ...(recurring === 'true' || recurring === 'false' ? { recurring: recurring === 'true' } : {}),
           ...(subscription ? { subscription: Number(subscription) } : {}),
+          ...(transfers ? { transfers } : {}),
+          ...(mark ? { mark: Number(mark) } : {}),
+          ...(direction ? { direction } : {}),
           ...(q ? { q } : {}),
           ...(accountIds.length > 0 ? { accounts: accountIds } : {}),
           ...(currency ? { currency } : {}),
@@ -58,6 +74,11 @@ function MonthTransactions() {
     }),
   )
 
+
+  // After an edit the same list stays until the new one is here, so open rows (and their Undo) stay too.
+  const kept = useRef<{ filters: string; state: typeof answer }>(undefined)
+  if (answer.kind !== 'loading') kept.current = { filters: params.toString(), state: answer }
+  const state = answer.kind === 'loading' && kept.current?.filters === params.toString() ? kept.current.state : answer
 
   const categoryList = categories.kind === 'ok' ? categories.data : []
   const categoryName = (id: number | null | undefined) => categoryList.find((c) => c.id === id)?.name
@@ -81,6 +102,9 @@ function MonthTransactions() {
     const name = state.kind === 'ok' ? state.data.items[0]?.merchantName : undefined
     chips.push({ label: name ? `${name} (recurring)` : 'One recurring payment', keys: ['subscription'] })
   }
+  if (transfers) chips.push({ label: 'Between my accounts', keys: ['transfers'] })
+  if (direction) chips.push({ label: direction === 'OUT' ? 'Money out' : 'Money in', keys: ['direction'] })
+  if (mark) chips.push({ label: marks.marks.find((m) => m.id === Number(mark))?.name ?? 'One mark', keys: ['mark'] })
   if (currency) chips.push({ label: currency, keys: ['currency'] })
   if (months === 3) chips.push({ label: '3 months', keys: ['months'] })
   if (q) chips.push({ label: `“${q}”`, keys: ['q'] })
@@ -93,13 +117,13 @@ function MonthTransactions() {
     <div className="space-y-4">
       <header className="flex items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold text-ink">
-          {months === 3 ? formatMonthRange(addMonths(month, -2), month) : formatMonth(month)}
+          {range ? formatDayRange(range.from, range.to) : months === 3 ? formatMonthRange(addMonths(month, -2), month) : formatMonth(month)}
         </h1>
         <Link
-          to={`/?month=${month}${accountIds.length > 0 ? `&accounts=${accountIds.join(',')}` : ''}${currency ? `&currency=${currency}` : ''}${months === 3 ? '&months=3' : ''}`}
+          to={range ? withFilters(range.from === range.to ? `/calendar?day=${range.from}` : `/calendar?on=${range.from}`, { period: false }) : `/?month=${month}${accountIds.length > 0 ? `&accounts=${accountIds.join(',')}` : ''}${currency ? `&currency=${currency}` : ''}${months === 3 ? '&months=3' : ''}`}
           className="text-sm text-bar underline"
         >
-          Overview
+          {range ? 'Calendar' : 'Overview'}
         </Link>
       </header>
 
@@ -175,7 +199,7 @@ function DayGroups({ items, categories, onChanged }: { items: TransactionView[];
           <h2 className="mb-1 text-xs font-medium tracking-wide text-muted uppercase">{dayFormat.format(new Date(day + 'T00:00'))}</h2>
           <ul className="divide-y divide-hairline rounded-2xl bg-surface ring-1 ring-hairline">
             {rows.map((t) => (
-              <Row key={t.id} t={t} categories={categories} onChanged={onChanged} />
+              <TransactionRow key={t.id} t={t} categories={categories} onChanged={onChanged} />
             ))}
           </ul>
         </section>
@@ -193,9 +217,17 @@ const SOURCE: Record<string, string> = {
   SYSTEM: 'automatic',
 }
 
-function Row({ t, categories, onChanged }: { t: TransactionView; categories: Category[]; onChanged: () => void }) {
+/** One transaction, opening to its details and edits; also the rows of the calendar's day. */
+export function TransactionRow({ t, categories, onChanged }: { t: TransactionView; categories: Category[]; onChanged: () => void }) {
+  const { marks } = useMarks()
   const [open, setOpen] = useState(false)
   const [choice, setChoice] = useState(t.categoryId ?? '')
+  // The row stays while its list is asked for again, e.g. after "all from this shop" on another one: follow the answer.
+  const [answered, setAnswered] = useState(t.categoryId)
+  if (answered !== t.categoryId) {
+    setAnswered(t.categoryId)
+    setChoice(t.categoryId ?? '')
+  }
   const [applyToMerchant, setApplyToMerchant] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const category = categories.find((c) => c.id === t.categoryId)
@@ -221,6 +253,9 @@ function Row({ t, categories, onChanged }: { t: TransactionView; categories: Cat
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium text-ink">{t.merchantName}</span>
+            {marksOf(t, marks).map((m) => (
+              <MarkIcon key={m.id} mark={m} />
+            ))}
             {t.status === 'PENDING' && (
               <span className="shrink-0 rounded-full px-1.5 text-[11px] text-muted ring-1 ring-hairline">Pending</span>
             )}
@@ -289,6 +324,7 @@ function Row({ t, categories, onChanged }: { t: TransactionView; categories: Cat
             Save
           </button>
           {status && <p className="text-xs text-ink-2">{status}</p>}
+          <MarkControl t={t} />
           <Recurring t={t} onChanged={onChanged} />
           <SplitExpense t={t} onChanged={onChanged} />
         </div>

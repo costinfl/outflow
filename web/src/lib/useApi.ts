@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export type Loadable<T> =
   | { kind: 'loading' }
@@ -24,4 +24,11 @@ export function useApi<T>(key: string, call: () => Promise<{ data?: T; response:
     // `call` is recreated every render; `key` says when the request actually changes.
   }, [key])
   return state
+}
+
+/** The last answer stays while the next one loads, so a filter change or an edit never blanks the screen. */
+export function useKept<T>(state: Loadable<T>): T | undefined {
+  const kept = useRef<T | undefined>(undefined)
+  if (state.kind === 'ok') kept.current = state.data
+  return kept.current
 }

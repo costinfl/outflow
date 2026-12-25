@@ -5,9 +5,105 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP7.4** — sweep the small merchants (usability plan complete: CP7.1–7.4) |
-| Next | See "What is left" below; the user picks |
+| Last completed | **CP8.5** — missed charges judged by the statements (M8 complete: CP8.1–8.5) |
+| Next | PR to `main` open, waiting for the user to merge; then "What is left" below, the user picks |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
+
+## M8 — calendar view (approved plan)
+
+A page that shows when money moves. Decided with the user: ranges are pay periods from set days (e.g. 25th–9th and
+10th–24th) plus a free selection; marking someone as family colours their transactions and adds a line to the panel, and
+changes no total; "mark all similar" means the same merchant or person; expected recurring payments show faded and never
+count in totals.
+
+- CP8.1 date ranges and the calendar page (done).
+- CP8.2 pay days (V23), the period in focus and its statistics panel, each figure equal to its drill-through (done).
+- CP8.3 marks (V24): colour and icon per merchant or per transaction, "Family" predefined, undo (done).
+- CP8.4 upcoming payments from confirmed recurring ones (done).
+
+Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
+the 24th falls in the earlier period; a picked range covers it.
+
+## CP8.5 — done
+
+540 backend tests green (4 new), 44 web; no API or web change.
+
+- **Rule (user's decision):** a confirmed payment is missed, or ended after two misses, only when its account's
+  transactions reach past the deadline (and never later than today). Months without an upload prove nothing. Another
+  account's statements do not count. DESIGN's deadline (expected + tolerance + 3 days) is unchanged.
+- **Healing:** at the next upload or edit, payments the old rule ended are active again, questions about uncovered dates
+  are withdrawn (so they can be asked when really missed), and those about covered dates reopen. The user's own endings
+  and answers are never touched.
+- **Tests:** seven existing missed-charge tests got an unrelated purchase that makes the statements cover the date they are
+  about; what they assert is unchanged. One CP8.4 assertion (that the system ends a payment by today's date) went with
+  the old rule.
+- **Same idea, not changed:** standing transfers on the Recurring screen still turn inactive by today's date.
+
+## CP8.4 — done
+
+536 backend tests green (7 new), 44 web (2 new); typecheck, build and demo build green. Checked in Chromium against the API
+(anonymized ING sample: both salary parts, Digi, Vodafone, Google, Jetbrains), 390 px and desktop, light and dark.
+
+- **API:** `GET /api/calendar/expected` (`recurring/ExpectedCharges`): confirmed payments and income, each stepped by its
+  own cadence and anchor, after the last transaction of its account, up to 3 months ahead.
+- **Judged by the statements, not by today:** two due dates missed *within* an account's statements mean it stopped; dates
+  after them say nothing. So payments the system ended only because nothing was uploaded for a while are still expected;
+  those the user ended never are.
+- **Web:** dashed entries (never colour alone), the day view and a "Still expected" part of the panel with its own sums.
+  They are in no figure. The calendar goes on to the end of the next pay period when something is expected.
+- **Seen on the way:** confirmed payments were ended by today's date; changed in CP8.5.
+
+## CP8.3 — done
+
+529 backend tests green (10 new), 42 web (3 new); typecheck, build and demo build green. Checked in Chromium against the API
+(anonymized ING sample), 390 px and desktop, light and dark: mark everything from a person, undo, one transaction on its
+own, a new mark, restyle, delete, hide from the calendar.
+
+- **Tables** (V24): `mark` (name, colour and icon by name, never a value), `merchant_mark` ("all from this person or shop",
+  past and future), `transaction_mark` ("only this one"; NULL = no mark, whatever the merchant has). `mark/` slice.
+- **Which one shows** (`Scope.MARK`, `TransactionView.markId`): the transaction's own, else "Between my accounts", else its
+  merchant's. "Recurring" is an icon beside it. Those two are put on by the app; the user can only restyle them.
+- **User decisions:** nothing derived writes the mark tables. A posted row keeps the answer given on its pending row, and an
+  alias takes a mark along to a merchant that has none.
+- **No figure changes:** Home, spent and income are the same with or without marks (tested). The panel has a line per mark,
+  out and in, each opening its list (`mark=` with `direction=` on the transactions endpoint).
+- **Web** (`web/src/marks/`): "Mark" on any opened transaction, in the calendar and in Transactions. The legend hides or
+  shows a mark (kept in the browser) and opens "Edit marks". Colours are the validated reference palette, light and dark,
+  always with an icon and a name.
+
+## CP8.2 — done
+
+519 backend tests green (9 new), 39 web (5 new); typecheck, build and demo build green. Checked in Chromium against the API
+(anonymized ING sample), 390 px and desktop, light and dark: every figure of a period equals the list it opens.
+
+- **Pay days** (V23 `pay_day`, `insight/PayDayService`): set in the panel, suggested from confirmed monthly income, never
+  set by themselves; none = calendar months. On the real sample the two salary parts give 10 and 25. A day past a month's
+  end is its last day. The periods themselves are computed in the web (`payPeriod` in `web/src/lib/calendar.ts`); the API
+  only ever gets a from and a to.
+- **API:** `GET /api/calendar` (reach, currencies, pay days), `PUT /api/calendar/pay-days`, `GET /api/calendar/stats`
+  (`InsightService.stats`, all through `Scope`: new `OWN_TRANSFER`, `OUT`, `IN`, `UNIDENTIFIED_IN`). The transactions list
+  takes `transfers=true` and `direction=OUT|IN` for the drill-throughs.
+- **Panel:** income, spent, left over, recurring and the rest, top 5 categories, money moved between own accounts. Money
+  in without a category is not income (as on Home), so it gets its own line with a link. Phones have a bar above the tabs
+  with the period, spent and left; tapping it opens the panel.
+- **Focus:** highlighted in the grid, follows the scroll (one request once it stops), or ‹ ›; "Pick a range" takes any two
+  days up to a year apart. It is in the URL (`?on=`, or `?from=&to=` when picked), so Back returns to it.
+
+## CP8.1 — done
+
+510 backend tests green (3 new), 34 web (6 new); typecheck, build and demo build green. Checked in Chromium against the
+API (anonymized ING sample, 21 months, plus a throwaway savings account to pair transfers), 390 px and desktop, light and
+dark: page height constant while scrolling through every month, each month asked for once, no console errors.
+
+- **API:** `GET /api/transactions` takes `from` and `to` (both included, at most 366 days) instead of `month`; the answer
+  always has `from`/`to`, and `month`/`months` only for months. `txn.DateRange`; `Period.range()`; same `Scope.PERIOD`.
+- **Calendar** (`web/src/calendar/`): all months in one scroll, opened at the latest; the filters and legend stay on
+  screen. Desktop days show the largest transactions by name, phones the day's net (both rounded). An icon marks
+  confirmed or ended recurring payments; own-account transfers have their own colour and icon, whether both sides were
+  found or only the other account's IBAN was recognised.
+- **A day** opens beside the calendar (a sheet on phones) with the same rows and edits as Transactions, and its exact
+  total. The day is in the URL, so Back returns to it. Transactions shows a range for `?from=&to=`.
+- The recurring and transfer icons also show on the rows of the Transactions screen.
 
 ## CP7.4 — done
 

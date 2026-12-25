@@ -18,3 +18,22 @@ export function categoryLink(categoryId: number, month: string) {
 export function recurringLink(month?: string) {
   return month ? `/recurring?${new URLSearchParams({ month })}` : '/recurring'
 }
+
+/** The transactions of a run of days (the calendar's figures). */
+export function daysLink(
+  days: { from: string; to: string },
+  extra: { scope?: TransactionScope; category?: number; uncategorized?: boolean; recurring?: boolean; transfers?: 'OUT' | 'IN'; direction?: 'OUT' | 'IN'; mark?: number } = {},
+) {
+  const p = new URLSearchParams({ from: days.from, to: days.to })
+  if (extra.scope) p.set('scope', extra.scope)
+  if (extra.category !== undefined) p.set('category', String(extra.category))
+  if (extra.uncategorized) p.set('uncategorized', '1')
+  if (extra.recurring !== undefined) p.set('recurring', String(extra.recurring))
+  if (extra.mark !== undefined) p.set('mark', String(extra.mark))
+  if (extra.direction) p.set('direction', extra.direction)
+  if (extra.transfers) {
+    p.set('transfers', '1')
+    p.set('direction', extra.transfers)
+  }
+  return `/transactions?${p}`
+}

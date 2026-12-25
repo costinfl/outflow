@@ -16,12 +16,36 @@ public final class Scope {
     /** Income: transactions in INCOME categories. Uncategorized money in is not income until identified. */
     public static final String INCOME = "(c.kind = 'INCOME')";
 
+    /** Money in that nothing says what it is yet: not income, but worth saying it is there. */
+    public static final String UNIDENTIFIED_IN = "(t.category_id IS NULL AND t.amount_minor > 0)";
+
     /**
      * A charge of a recurring payment the user confirmed or ended (DESIGN: Detail screens, "recurring payments inside
      * it listed first, separately from variable spending"). Proposed ones are still guesses.
      */
     public static final String RECURRING =
             "(t.subscription_id IS NOT NULL AND t.subscription_id IN (SELECT s.id FROM subscription s WHERE s.state IN ('CONFIRMED', 'ENDED')))";
+
+    /**
+     * Money moved between the user's own accounts: both sides found, or the other account recognised by its IBAN.
+     * It is neither spending nor income.
+     */
+    public static final String OWN_TRANSFER = "(t.transfer_state IS NOT NULL)";
+
+    /**
+     * The id of the mark a transaction shows, 0 for none (CP8.3): the user's answer for this one (given on the pending
+     * row it replaced, if any), else "between my accounts" for an own-account transfer, else the mark of its merchant.
+     * Marks only highlight: no figure other than the mark's own line may use this.
+     */
+    public static final String MARK = "coalesce("
+            + "(SELECT coalesce(x.mark_id, 0) FROM transaction_mark x JOIN transaction p ON p.id = x.transaction_id"
+            + " WHERE p.id = t.id OR p.superseded_by = t.id ORDER BY p.id = t.id DESC, p.id LIMIT 1),"
+            + " CASE WHEN " + OWN_TRANSFER + " THEN (SELECT k.id FROM mark k WHERE k.code = 'OWN_TRANSFER' AND k.household_id = t.household_id)"
+            + " ELSE (SELECT mm.mark_id FROM merchant_mark mm WHERE mm.merchant_id = t.merchant_id) END, 0)";
+
+    /** Money out, and money in, by the bank's own sign. */
+    public static final String OUT = "(t.amount_minor < 0)";
+    public static final String IN = "(t.amount_minor > 0)";
 
     /**
      * Reviewed (DESIGN: accuracy = share of spend "categorized and reviewed"): the category is the user's own (set by

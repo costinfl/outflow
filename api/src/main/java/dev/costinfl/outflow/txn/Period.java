@@ -38,4 +38,8 @@ public record Period(YearMonth last, int months) {
     public LocalDate toExclusive() {
         return last.plusMonths(1).atDay(1);
     }
+
+    public DateRange range() {
+        return new DateRange(from(), toExclusive());
+    }
 }

@@ -57,6 +57,8 @@ const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amount
   ...(key === 'CONT ECONOMII'
     ? { categorySource: 'SYSTEM', categoryConfidence: 1, transferState: 'PROVISIONAL', transferAccountName: 'Savings' }
     : {}),
+  // Illustrative: the demo's own mark "Getting around" is on Bolt and Omv.
+  ...(key === 'CONT ECONOMII' ? { markId: 2 } : merchantId === 3 || merchantId === 4 ? { markId: 4 } : {}),
   // merchant id is not part of TransactionView; kept for the merchant filter below
   ...({ merchantId } as object),
 }))
@@ -100,6 +102,7 @@ function rowsFor(url: URL): TransactionView[] {
 
 export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
   const p = url.searchParams
+  const range = p.get('from') && p.get('to') ? { from: p.get('from')!, to: p.get('to')! } : null
   const month = p.get('month') ?? '2026-03'
   const months = p.get('months') === '3' ? 3 : 1
   const [y, m] = month.split('-').map(Number)
@@ -107,16 +110,20 @@ export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
     const d = new Date(y!, m! - 1 - i, 1)
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
   })
+  const days = range ?? { from: `${window.at(-1)}-01`, to: `${month}-${String(new Date(y!, m!, 0).getDate()).padStart(2, '0')}` }
   const scope = (p.get('scope') ?? 'ALL') as 'SPEND' | 'INCOME' | 'ALL'
   const q = p.get('q')?.trim()
   const amount = q ? amountQuery(q) : undefined
-  const items = rowsFor(url).filter((t) => window.includes(t.bookingDate.slice(0, 7)))
+  const items = rowsFor(url).filter((t) => t.bookingDate >= days.from && t.bookingDate <= days.to)
     .filter((t) => (scope === 'SPEND' ? inSpend(t) : scope === 'INCOME' ? kindOf(t) === 'INCOME' : true))
     .filter((t) => !p.get('category') || t.categoryId === Number(p.get('category')))
     .filter((t) => p.get('uncategorized') !== 'true' || t.categoryId == null)
     .filter((t) => !p.get('merchant') || (t as unknown as { merchantId: number }).merchantId === Number(p.get('merchant')))
     .filter((t) => !p.has('recurring') || (recurringOf(t) != null) === (p.get('recurring') === 'true'))
     .filter((t) => !p.get('subscription') || recurringOf(t)?.subscriptionId === Number(p.get('subscription')))
+    .filter((t) => p.get('transfers') !== 'true' || t.transferState != null)
+    .filter((t) => !p.get('mark') || t.markId === Number(p.get('mark')))
+    .filter((t) => !p.get('direction') || (p.get('direction') === 'OUT' ? t.amountMinor < 0 : t.amountMinor > 0))
     .filter((t) =>
       !q ? true
       : amount !== undefined ? Math.abs(t.amountMinor) === amount
@@ -124,7 +131,7 @@ export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
     )
     .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate) || b.id - a.id)
   const sum = items.reduce((s, t) => s + t.amountMinor, 0)
-  return { month, months, currency: 'RON', scope, totalMinor: scope === 'SPEND' ? -sum : sum, count: items.length, items }
+  return { ...(range ? {} : { month, months }), ...days, currency: 'RON', scope, totalMinor: scope === 'SPEND' ? -sum : sum, count: items.length, items }
 }
 
 export function demoCategory(url: URL): GetResponse<'/api/insights/categories/{id}'> {
@@ -172,5 +179,70 @@ export function demoCategory(url: URL): GetResponse<'/api/insights/categories/{i
     merchants: [...byMerchant.values()].sort((a, b) => b.amountMinor - a.amountMinor),
     recurringMinor: [...recurring.values()].reduce((s, r) => s + r.amountMinor, 0),
     recurring: [...recurring.values()].sort((a, b) => b.amountMinor - a.amountMinor),
+  }
+}
+
+/** The demo is paid on the 10th; the 25th shows what two pay days look like. */
+export function demoCalendar(url: URL): GetResponse<'/api/calendar'> {
+  const dates = rowsFor(url).map((t) => t.bookingDate).sort()
+  return {
+    currency: 'RON',
+    currencies: dates.length > 0 ? ['RON'] : [],
+    ...(dates.length > 0 ? { firstDay: dates[0]!, lastDay: dates.at(-1)! } : {}),
+    payDays: [10, 25],
+    suggestedPayDays: [],
+  }
+}
+
+/** Each figure is the total of the demo list it links to, as in the backend (InsightService.stats). */
+export function demoStats(url: URL): GetResponse<'/api/calendar/stats'> {
+  const total = (extra: Record<string, string>) => {
+    const list = new URL(url)
+    for (const [k, v] of Object.entries(extra)) list.searchParams.set(k, v)
+    return demoTransactions(list)
+  }
+  const spent = total({ scope: 'SPEND' })
+  const incomeMinor = total({ scope: 'INCOME' }).totalMinor
+  const recurringMinor = total({ scope: 'SPEND', recurring: 'true' }).totalMinor
+  const byCategory = new Map<number | undefined, number>()
+  for (const t of spent.items) byCategory.set(t.categoryId, (byCategory.get(t.categoryId) ?? 0) - t.amountMinor)
+  const ranked = [...byCategory]
+    .map(([id, spentMinor]) => ({ ...(id != null ? { categoryId: id } : {}), name: id != null ? CATEGORIES[id]!.name : 'Uncategorized', spentMinor }))
+    .sort((a, b) => b.spentMinor - a.spentMinor || a.name.localeCompare(b.name))
+  const rest = ranked.slice(5)
+  return {
+    from: spent.from,
+    to: spent.to,
+    currency: 'RON',
+    spentMinor: spent.totalMinor,
+    incomeMinor,
+    leftMinor: incomeMinor - spent.totalMinor,
+    unidentifiedInMinor: total({ uncategorized: 'true', direction: 'IN' }).totalMinor,
+    recurringMinor,
+    variableMinor: spent.totalMinor - recurringMinor,
+    transfersOutMinor: -total({ transfers: 'true', direction: 'OUT' }).totalMinor || 0,
+    transfersInMinor: total({ transfers: 'true', direction: 'IN' }).totalMinor,
+    categories: ranked.slice(0, 5),
+    restMinor: rest.reduce((s, c) => s + c.spentMinor, 0),
+    restCount: rest.length,
+    marks: [{ markId: 4, outMinor: -total({ mark: '4', direction: 'OUT' }).totalMinor || 0, inMinor: total({ mark: '4', direction: 'IN' }).totalMinor }],
+  }
+}
+
+export const demoMarks: GetResponse<'/api/marks'> = [
+  { id: 1, code: 'RECURRING', name: 'Recurring', color: 'GRAY', icon: 'REPEAT', automatic: true, merchants: [], singles: 0 },
+  { id: 2, code: 'OWN_TRANSFER', name: 'Between my accounts', color: 'VIOLET', icon: 'TRANSFER', automatic: true, merchants: [], singles: 0 },
+  { id: 3, code: 'FAMILY', name: 'Family', color: 'MAGENTA', icon: 'HEART', automatic: false, merchants: [], singles: 0 },
+  {
+    id: 4, name: 'Getting around', color: 'ORANGE', icon: 'CAR', automatic: false, singles: 0,
+    merchants: [{ merchantId: 3, name: 'Bolt' }, { merchantId: 4, name: 'Omv' }],
+  },
+]
+
+export function demoTransactionMark(url: URL): GetResponse<'/api/transactions/{id}/mark'> {
+  const t = LEDGER.find((x) => x.id === Number(url.pathname.split('/').at(-2)))
+  return {
+    choice: { single: false, ...(t?.markId === 4 ? { merchantMarkId: 4 } : {}) },
+    similar: LEDGER.filter((x) => x.merchantKey === t?.merchantKey).length,
   }
 }

@@ -123,7 +123,8 @@ class ManualSubscriptionTest {
 
     @Test
     void aDifferentPriceNextTimeIsAPriceChangeQuestion() throws Exception {
-        load(main, "2025-02-14,PLATA CARD DOMENIU RO,-55.00");
+        // The statements reach 28 February, past the last day the renewal could still arrive.
+        load(main, "2025-02-14,PLATA CARD DOMENIU RO,-55.00", "2026-02-28,CUMPARARE POS LIDL,-20.00");
         long id = mark(tx("2025-02-14"), "YEARLY", null).getBody().id();
 
         load(main, "2026-02-14,PLATA CARD DOMENIU RO,-60.00");

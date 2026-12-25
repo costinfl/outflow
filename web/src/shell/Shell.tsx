@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { api, isDemo } from '../api/client'
 import type { Inbox } from '../api/types'
 import { useApi } from '../lib/useApi'
+import { MarksProvider } from '../marks/MarksProvider'
 import { DESTINATIONS, MORE_ICON } from './nav'
 import { ThemeSwitch } from './ThemeSwitch'
 
@@ -14,7 +15,7 @@ export function Shell() {
   // Refreshed on every navigation, so answering questions lowers the badge.
   const inbox = useApi<Inbox>(`shell-review:${pathname}`, () => api.GET('/api/review'))
   const questions = inbox.kind === 'ok' ? inbox.data.count : 0
-  const wide = pathname === '/'
+  const width = pathname === '/' ? 'max-w-2xl lg:max-w-5xl' : pathname === '/calendar' ? 'max-w-2xl lg:max-w-7xl' : 'max-w-2xl'
   const badge = (to: string) =>
     to === '/review' && questions > 0 ? (
       <span className="rounded-full bg-bar px-1.5 text-[11px] leading-4 font-medium text-white tabular-nums" aria-label={`${questions} open questions`}>
@@ -61,8 +62,10 @@ export function Shell() {
             Outflow
           </Link>
         </header>
-        <main className={`mx-auto w-full px-4 pt-3 pb-28 lg:px-8 lg:pt-8 lg:pb-12 ${wide ? 'max-w-2xl lg:max-w-5xl' : 'max-w-2xl'}`}>
-          <Outlet />
+        <main className={`mx-auto w-full px-4 pt-3 pb-28 lg:px-8 lg:pt-8 lg:pb-12 ${width}`}>
+          <MarksProvider>
+            <Outlet />
+          </MarksProvider>
         </main>
       </div>
 

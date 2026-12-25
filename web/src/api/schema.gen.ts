@@ -36,6 +36,70 @@ export interface paths {
         patch: operations["update"];
         trace?: never;
     };
+    "/api/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calendar_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar/expected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["expected"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar/pay-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setPayDays"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/categories": {
         parameters: {
             query?: never;
@@ -212,6 +276,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["marks"];
+        put?: never;
+        post: operations["createMark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["editMark"];
+        post?: never;
+        delete: operations["deleteMark"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/merchants": {
         parameters: {
             query?: never;
@@ -255,6 +351,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merchants/{id}/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["unmarkMerchant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -644,6 +756,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transactions/{id}/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transactionMark"];
+        put: operations["setMark"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/{id}/mark/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["undoMark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/{id}/split": {
         parameters: {
             query?: never;
@@ -714,6 +858,26 @@ export interface components {
             movedTransactions: number;
             /** Format: int32 */
             recategorizedTransactions: number;
+        };
+        CalendarOverview: {
+            /** @description Currencies of the selected accounts, most used first */
+            currencies: string[];
+            /** @example RON */
+            currency: string;
+            /**
+             * Format: date
+             * @description Day of the first transaction; absent when there is none
+             */
+            firstDay?: string;
+            /**
+             * Format: date
+             * @description Day of the last transaction; absent when there is none
+             */
+            lastDay?: string;
+            /** @description Days of the month pay periods start on; empty = calendar months */
+            payDays: number[];
+            /** @description Days confirmed monthly income arrives on that are not pay days yet: a suggestion only */
+            suggestedPayDays: number[];
         };
         Category: {
             /** @example GROCERIES */
@@ -838,6 +1002,26 @@ export interface components {
         Duplicate: {
             /** @description true: the same payment, pending then posted */
             same: boolean;
+        };
+        ExpectedCharge: {
+            /**
+             * @description VARIABLE: about this much
+             * @enum {string}
+             */
+            amountKind: "FIXED" | "VARIABLE";
+            /**
+             * Format: int64
+             * @description Signed minor units; negative = money out
+             */
+            amountMinor: number;
+            /**
+             * Format: date
+             * @description The day it is due
+             */
+            date: string;
+            name: string;
+            /** Format: int64 */
+            subscriptionId: number;
         };
         ExpenseSplit: {
             /**
@@ -1191,6 +1375,61 @@ export interface components {
             /** Format: int64 */
             yearlyMinor: number;
         };
+        Mark: {
+            /** @description Put on by the app (recurring, between own accounts): can be restyled, not assigned */
+            automatic: boolean;
+            /**
+             * @description The predefined ones; absent for the user's own
+             * @enum {string}
+             */
+            code?: "RECURRING" | "OWN_TRANSFER" | "FAMILY";
+            /** @enum {string} */
+            color: "BLUE" | "ORANGE" | "AQUA" | "YELLOW" | "MAGENTA" | "GREEN" | "VIOLET" | "RED" | "GRAY";
+            /** @enum {string} */
+            icon: "REPEAT" | "TRANSFER" | "HEART" | "PERSON" | "HOME" | "CAR" | "GIFT" | "STAR" | "PLANE" | "TOOL" | "BOOK" | "CART" | "HEALTH" | "PET" | "FLAG";
+            /** Format: int64 */
+            id: number;
+            /** @description The people and shops it is on */
+            merchants: components["schemas"]["MarkedMerchant"][];
+            name: string;
+            /**
+             * Format: int32
+             * @description Transactions it was put on one by one
+             */
+            singles: number;
+        };
+        MarkChange: {
+            /** @description Send it to .../mark/undo to go back */
+            before: components["schemas"]["MarkChoice"];
+            transaction: components["schemas"]["TransactionView"];
+        };
+        MarkChoice: {
+            /**
+             * Format: int64
+             * @description The mark on everything from its merchant
+             */
+            merchantMarkId?: number;
+            /** @description This transaction has its own answer */
+            single: boolean;
+            /**
+             * Format: int64
+             * @description Its own mark; absent with single = true means it has none, whatever its merchant has
+             */
+            singleMarkId?: number;
+        };
+        MarkStyle: {
+            /** @enum {string} */
+            color: "BLUE" | "ORANGE" | "AQUA" | "YELLOW" | "MAGENTA" | "GREEN" | "VIOLET" | "RED" | "GRAY";
+            /** @enum {string} */
+            icon: "REPEAT" | "TRANSFER" | "HEART" | "PERSON" | "HOME" | "CAR" | "GIFT" | "STAR" | "PLANE" | "TOOL" | "BOOK" | "CART" | "HEALTH" | "PET" | "FLAG";
+            /** @description 1–40 characters, unique */
+            name: string;
+        };
+        MarkedMerchant: {
+            /** Format: int64 */
+            merchantId: number;
+            name: string;
+        };
         MerchantAmount: {
             /** Format: int64 */
             amountMinor: number;
@@ -1341,6 +1580,84 @@ export interface components {
              * @description 0..1
              */
             score: number;
+        };
+        PayDays: {
+            /** @description Days of the month, 1–31; a day past a month's end means its last day; empty = calendar months */
+            days: number[];
+        };
+        PeriodCategory: {
+            /**
+             * Format: int64
+             * @description Absent for uncategorized spending
+             */
+            categoryId?: number;
+            name: string;
+            /** Format: int64 */
+            spentMinor: number;
+        };
+        PeriodMark: {
+            /** Format: int64 */
+            inMinor: number;
+            /** Format: int64 */
+            markId: number;
+            /** Format: int64 */
+            outMinor: number;
+        };
+        PeriodStats: {
+            /** @description The largest spending categories, largest first */
+            categories: components["schemas"]["PeriodCategory"][];
+            /** @example RON */
+            currency: string;
+            /** Format: date */
+            from: string;
+            /** Format: int64 */
+            incomeMinor: number;
+            /**
+             * Format: int64
+             * @description Income less spending; may be negative
+             */
+            leftMinor: number;
+            /** @description Money with each of the user's marks, already in the figures above where it is spending or income; own-account transfers are not here */
+            marks: components["schemas"]["PeriodMark"][];
+            /**
+             * Format: int64
+             * @description Spent on confirmed or ended recurring payments
+             */
+            recurringMinor: number;
+            /** Format: int32 */
+            restCount: number;
+            /**
+             * Format: int64
+             * @description Spent in the categories not listed
+             */
+            restMinor: number;
+            /** Format: int64 */
+            spentMinor: number;
+            /**
+             * Format: date
+             * @description Last day, included
+             */
+            to: string;
+            /**
+             * Format: int64
+             * @description Arrived from the user's own accounts; not income
+             */
+            transfersInMinor: number;
+            /**
+             * Format: int64
+             * @description Sent to the user's own accounts; not spending
+             */
+            transfersOutMinor: number;
+            /**
+             * Format: int64
+             * @description Money in without a category: not part of the income
+             */
+            unidentifiedInMinor: number;
+            /**
+             * Format: int64
+             * @description The rest of the spending
+             */
+            variableMinor: number;
         };
         RecurringAmount: {
             /** Format: int64 */
@@ -1575,6 +1892,15 @@ export interface components {
             /** Format: int64 */
             categoryId: number;
         };
+        SetMark: {
+            /** @description All from this person or shop, now and in future imports; else only this transaction */
+            applyToMerchant?: boolean;
+            /**
+             * Format: int64
+             * @description Absent = take the mark off
+             */
+            markId?: number;
+        };
         SettleInput: {
             /**
              * Format: int64
@@ -1793,25 +2119,43 @@ export interface components {
             count: number;
             /** @example RON */
             currency: string;
+            /**
+             * Format: date
+             * @description First day covered
+             */
+            from: string;
             /** @description Newest first */
             items: components["schemas"]["TransactionView"][];
             /**
-             * @description The period's last month
+             * @description The period's last month; absent for a from–to range
              * @example 2026-03
              */
-            month: string;
+            month?: string;
             /**
              * Format: int32
-             * @description 1, or 3 for the 3 months ending with `month`
+             * @description 1, or 3 for the 3 months ending with `month`; absent for a from–to range
              */
-            months: number;
+            months?: number;
             /** @enum {string} */
             scope: "SPEND" | "INCOME" | "ALL";
+            /**
+             * Format: date
+             * @description Last day covered
+             */
+            to: string;
             /**
              * Format: int64
              * @description SPEND: money spent (positive); INCOME: money in; ALL: net (in − out)
              */
             totalMinor: number;
+        };
+        TransactionMarks: {
+            choice: components["schemas"]["MarkChoice"];
+            /**
+             * Format: int32
+             * @description Transactions from the same person or shop, this one included
+             */
+            similar: number;
         };
         TransactionView: {
             /** Format: int64 */
@@ -1835,6 +2179,11 @@ export interface components {
             description: string;
             /** Format: int64 */
             id: number;
+            /**
+             * Format: int64
+             * @description The mark it shows (GET /api/marks); absent when none
+             */
+            markId?: number;
             merchantKey: string;
             merchantName: string;
             /**
@@ -1983,6 +2332,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Account"];
+                };
+            };
+        };
+    };
+    calendar_1: {
+        parameters: {
+            query?: {
+                /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
+                currency?: string;
+                /** @description Account ids to include (accounts filter); absent = all accounts */
+                accounts?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarOverview"];
+                };
+            };
+        };
+    };
+    expected: {
+        parameters: {
+            query?: {
+                /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
+                currency?: string;
+                /** @description Account ids to include (accounts filter); absent = all accounts */
+                accounts?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpectedCharge"][];
+                };
+            };
+        };
+    };
+    setPayDays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayDays"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayDays"];
+                };
+            };
+        };
+    };
+    stats: {
+        parameters: {
+            query: {
+                /** @description First day, YYYY-MM-DD */
+                from: string;
+                /** @description Last day (included); a range is at most 366 days */
+                to: string;
+                /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
+                currency?: string;
+                /** @description Account ids to include (accounts filter); absent = all accounts */
+                accounts?: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodStats"];
                 };
             };
         };
@@ -2292,6 +2744,96 @@ export interface operations {
             };
         };
     };
+    marks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mark"][];
+                };
+            };
+        };
+    };
+    createMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkStyle"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mark"];
+                };
+            };
+        };
+    };
+    editMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkStyle"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mark"];
+                };
+            };
+        };
+    };
+    deleteMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_4: {
         parameters: {
             query?: never;
@@ -2355,6 +2897,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Explanation"];
                 };
+            };
+        };
+    };
+    unmarkMerchant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2897,9 +3459,13 @@ export interface operations {
     };
     list_2: {
         parameters: {
-            query: {
-                /** @description YYYY-MM */
-                month: string;
+            query?: {
+                /** @description YYYY-MM; or give `from` and `to` instead */
+                month?: string;
+                /** @description First day (YYYY-MM-DD) of a range used instead of `month`, with `to` */
+                from?: string;
+                /** @description Last day (included); a range is at most 366 days */
+                to?: string;
                 /** @description ISO currency; absent = the main currency of the accounts (most transactions) */
                 currency?: string;
                 scope?: "SPEND" | "INCOME" | "ALL";
@@ -2916,6 +3482,12 @@ export interface operations {
                 recurring?: boolean;
                 /** @description Only the charges of this recurring payment */
                 subscription?: number;
+                /** @description true: only transfers between the user's own accounts */
+                transfers?: boolean;
+                /** @description Only money out, or only money in */
+                direction?: "OUT" | "IN";
+                /** @description Only transactions showing this mark */
+                mark?: number;
             };
             header?: never;
             path?: never;
@@ -2978,6 +3550,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryChange"];
+                };
+            };
+        };
+    };
+    transactionMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionMarks"];
+                };
+            };
+        };
+    };
+    setMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMark"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkChange"];
+                };
+            };
+        };
+    };
+    undoMark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionView"];
                 };
             };
         };

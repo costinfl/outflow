@@ -211,8 +211,9 @@ class RecurringIncomeTest {
     }
 
     @Test
-    void aMissedSalaryPartIsAQuestion() {
+    void aMissedSalaryPartIsAQuestion() throws Exception {
         confirmAll();
+        load("Date,Description,Amount,Currency\n2026-07-19,CUMPARARE POS LIDL,-20.00,RON\n"); // the statements cover it
 
         subscriptions.refresh(LocalDate.of(2026, 7, 20)); // the 10th's part is due 10 July: late after 16 July
 
