@@ -135,7 +135,8 @@ public class RecurringService {
 
     /**
      * Standing transfers as of today, or as of a past month's last day (only transfers booked by then count). Active
-     * until the next one is overdue (its cadence's tolerance plus the missed-charge grace). Largest monthly first.
+     * until the account's statements reach past the last day the next one could arrive (its cadence's tolerance plus the
+     * missed-charge grace): months without an upload stop nothing (CP8.6). Largest monthly first.
      */
     List<StandingTransfer> standingTransfers(Optional<YearMonth> month, Slice slice) {
         LocalDate today = LocalDate.now(clock);
@@ -150,7 +151,7 @@ public class RecurringService {
         });
         return recurrence.detectTransfers(asOf, slice).stream().map(s -> {
             Candidate c = s.candidate();
-            boolean active = !asOf.isAfter(c.nextExpectedDate().plusDays(c.cadence().toleranceDays + AlertService.GRACE_DAYS));
+            boolean active = !s.coveredTo().isAfter(c.nextExpectedDate().plusDays(c.cadence().toleranceDays + AlertService.GRACE_DAYS));
             return new StandingTransfer(c.accountId(), c.merchantId(), names.get(c.merchantId()),
                     s.toAccountId() == null ? null : accounts.get(s.toAccountId()), c.cadence(), c.amountKind(),
                     c.expectedAmountMinor(), c.cadence().monthlyMinor(c.expectedAmountMinor()), c.occurrences(),

@@ -20,10 +20,12 @@ import org.springframework.stereotype.Service;
 public class RecurrenceService {
 
     private final JdbcTemplate jdbc;
+    private final StatementCoverage coverage;
     private final RecurrenceDetector detector = new RecurrenceDetector();
 
-    public RecurrenceService(JdbcTemplate jdbc) {
+    RecurrenceService(JdbcTemplate jdbc, StatementCoverage coverage) {
         this.jdbc = jdbc;
+        this.coverage = coverage;
     }
 
     /**
@@ -50,8 +52,11 @@ public class RecurrenceService {
             }
         }, slice.args(asOf));
         var streams = new ArrayList<TransferStream>();
+        var covered = new java.util.HashMap<Long, LocalDate>();
         groups.forEach((key, occurrences) -> {
-            for (Candidate c : detector.detect(new Group(key.accountId(), key.merchantId(), slice.currency(), occurrences), asOf)) {
+            // How recent the last one is counts from the end of the account's statements, not from today.
+            LocalDate until = covered.computeIfAbsent(key.accountId(), id -> coverage.coveredTo(id, asOf));
+            for (Candidate c : detector.detect(new Group(key.accountId(), key.merchantId(), slice.currency(), occurrences), until)) {
                 if (c.strength() != Candidate.Strength.PROPOSED) {
                     continue;
                 }
@@ -59,15 +64,18 @@ public class RecurrenceService {
                         .collect(java.util.stream.Collectors.groupingBy(id -> id, java.util.stream.Collectors.counting()))
                         .entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey)
                         .orElse(null);
-                streams.add(new TransferStream(c, to));
+                streams.add(new TransferStream(c, to, until));
             }
         });
         streams.sort((a, b) -> Double.compare(b.candidate().confidence(), a.candidate().confidence()));
         return streams;
     }
 
-    /** A detected standing transfer and the own account it goes to (null when not paired). */
-    public record TransferStream(Candidate candidate, Long toAccountId) {}
+    /**
+     * A detected standing transfer, the own account it goes to (null when not paired), and how far the statements of the
+     * account it leaves reach.
+     */
+    public record TransferStream(Candidate candidate, Long toAccountId, LocalDate coveredTo) {}
 
     /** Candidates across all accounts, payments and income, strongest first. */
     public List<Candidate> detect(LocalDate today) {

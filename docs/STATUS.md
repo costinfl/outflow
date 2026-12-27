@@ -4,9 +4,9 @@ _Resume entrypoint. Updated at every checkpoint._
 
 | | |
 | --- | --- |
-| Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP8.5** — missed charges judged by the statements (M8 complete: CP8.1–8.5) |
-| Next | PR to `main` open, waiting for the user to merge; then "What is left" below, the user picks |
+| Milestone | M8 merged to `main` (PR #23); post-plan work on real data |
+| Last completed | **CP8.6** — standing transfers judged by the statements |
+| Next | See "What is left" below; the user picks (Revolut export and the savings export are awaited from the user) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M8 — calendar view (approved plan)
@@ -24,6 +24,19 @@ count in totals.
 Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
 the 24th falls in the earlier period; a picked range covers it.
 
+## CP8.6 — done
+
+542 backend tests green (2 new); no API or web change.
+
+- **Standing transfers** (Recurring screen) turn inactive only when the statements of the account they leave reach past the
+  last day the next one could arrive. How recent the last one is also counts from there, so a live transfer no longer
+  drops off the list when the last upload is old. A past month still shows what was booked by its end.
+- **One rule:** `recurring/StatementCoverage` (the account's last transaction, never past the day asked about) is used for
+  missed charges (CP8.5) and standing transfers.
+- **Question for the user:** *suggested* recurring payments (`RecurrenceService.detect`) still count how recent the last
+  charge is from today. On the real sample, 55 suggestions as of the last statement day are 48 three months later with
+  nothing new uploaded (4 weekly, 3 monthly gone). Use the same rule there?
+
 ## CP8.5 — done
 
 540 backend tests green (4 new), 44 web; no API or web change.
@@ -37,7 +50,7 @@ the 24th falls in the earlier period; a picked range covers it.
 - **Tests:** seven existing missed-charge tests got an unrelated purchase that makes the statements cover the date they are
   about; what they assert is unchanged. One CP8.4 assertion (that the system ends a payment by today's date) went with
   the old rule.
-- **Same idea, not changed:** standing transfers on the Recurring screen still turn inactive by today's date.
+- Standing transfers followed in CP8.6.
 
 ## CP8.4 — done
 

@@ -11,8 +11,10 @@ import dev.costinfl.outflow.review.ReviewService;
 import dev.costinfl.outflow.txn.Slice;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -32,20 +34,41 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * Revolut with 200 on the 20th until April. As of 20 July 2026 the first is active, the second has stopped.
  */
 @SpringBootTest
-@Import({TestcontainersConfiguration.class, StandingTransfersTest.FixedClock.class})
+@Import({TestcontainersConfiguration.class, StandingTransfersTest.Clocks.class})
 class StandingTransfersTest {
 
     static final LocalDate TODAY = LocalDate.of(2026, 7, 20);
 
-    @TestConfiguration
-    static class FixedClock {
-        @Bean
-        @Primary
-        Clock fixedClock() {
-            return Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(), ZoneOffset.UTC);
+    /** 20 July 2026, unless a test moves it. */
+    static final class MovableClock extends Clock {
+        LocalDate day = TODAY;
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return day.atStartOfDay(ZoneOffset.UTC).toInstant();
         }
     }
 
+    @TestConfiguration
+    static class Clocks {
+        @Bean
+        @Primary
+        MovableClock movableClock() {
+            return new MovableClock();
+        }
+    }
+
+    @Autowired MovableClock clock;
     @Autowired UploadService uploads;
     @Autowired RecurringService recurring;
     @Autowired SubscriptionService subscriptions;
@@ -57,6 +80,7 @@ class StandingTransfersTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        clock.day = TODAY;
         ImportFixtures.reset(jdbc);
         main = ImportFixtures.newAccount(jdbc, "Main");
         savings = ImportFixtures.newAccount(jdbc, "Savings");
@@ -78,7 +102,7 @@ class StandingTransfersTest {
     }
 
     void load(long account, String csv) throws Exception {
-        uploads.importOne("a" + account + ".csv", csv.replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8),
+        uploads.importOne("a" + account + "-" + csv.hashCode() + ".csv", csv.replace("\n", "\r\n").getBytes(StandardCharsets.UTF_8),
                 Optional.of(account), Optional.empty());
     }
 
@@ -136,6 +160,35 @@ class StandingTransfersTest {
     void theAccountsFilterShowsOnlyTransfersOutOfTheSelectedAccounts() {
         assertThat(recurring.overview(Optional.empty(), new Slice("RON", List.of(savings))).standingTransfers()).isEmpty();
         assertThat(recurring.overview(Optional.empty(), new Slice("RON", List.of(main))).standingTransfers()).hasSize(2);
+    }
+
+    @Test
+    void monthsWithoutAnUploadStopNothing() {
+        var before = recurring.overview(Optional.empty(), "RON");
+
+        clock.day = LocalDate.of(2027, 1, 20); // Main's last transaction is still 1 July 2026
+
+        var after = recurring.overview(Optional.empty(), "RON");
+        assertThat(after.standingTransfers()).as("the same list, nothing gone or stopped").isEqualTo(before.standingTransfers());
+        assertThat(after.standingMonthlyMinor()).isEqualTo(100_000);
+        assertThat(named(after.standingTransfers(), "CONT ECONOMII").active()).isTrue();
+    }
+
+    @Test
+    void aTransferMissingFromTheStatementsHasStopped() throws Exception {
+        clock.day = LocalDate.of(2027, 1, 20);
+        // Another account's statements say nothing about Main's transfers.
+        load(savings, "Date,Description,Amount,Currency\n2026-12-01,CUMPARARE POS LIDL,-10.00,RON\n");
+        assertThat(named(recurring.overview(Optional.empty(), "RON").standingTransfers(), "CONT ECONOMII").active()).isTrue();
+
+        // Due 1 August; it can still arrive until the 7th (3 days of tolerance and 3 of grace).
+        load(main, "Date,Description,Amount,Currency\n2026-08-07,CUMPARARE POS LIDL,-10.00,RON\n");
+        assertThat(named(recurring.overview(Optional.empty(), "RON").standingTransfers(), "CONT ECONOMII").active()).isTrue();
+        load(main, "Date,Description,Amount,Currency\n2026-08-08,CUMPARARE POS LIDL,-11.00,RON\n");
+
+        var o = recurring.overview(Optional.empty(), "RON");
+        assertThat(named(o.standingTransfers(), "CONT ECONOMII").active()).isFalse();
+        assertThat(o.standingMonthlyMinor()).isZero();
     }
 
     @Test
