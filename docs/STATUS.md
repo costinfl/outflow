@@ -4,9 +4,9 @@ _Resume entrypoint. Updated at every checkpoint._
 
 | | |
 | --- | --- |
-| Milestone | Plan complete (M0–M5 merged to `main`); post-plan work on real data |
-| Last completed | **CP8.5** — missed charges judged by the statements (M8 complete: CP8.1–8.5) |
-| Next | PR to `main` open, waiting for the user to merge; then "What is left" below, the user picks |
+| Milestone | M8 merged to `main` (PR #23); post-plan work on real data |
+| Last completed | **CP8.7** — suggestions judged by the statements |
+| Next | PR to `main` open, waiting for the user to merge; then "What is left" below (Revolut export and the savings export are awaited from the user) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M8 — calendar view (approved plan)
@@ -24,6 +24,26 @@ count in totals.
 Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
 the 24th falls in the earlier period; a picked range covers it.
 
+## CP8.7 — done
+
+544 backend tests green (2 new); no API or web change.
+
+- **Suggested recurring payments** (`RecurrenceService.detect`) count how recent the last charge is from the end of the
+  account's statements (`StatementCoverage`), not from today, so none disappear while nothing is uploaded. On the real
+  sample: 55 suggestions on its last day and still the same 55 half a year later (48 after three months before). One that
+  stops within the statements fades as before. Suggestions that had gone come back at the next upload or edit.
+
+## CP8.6 — done
+
+542 backend tests green (2 new); no API or web change.
+
+- **Standing transfers** (Recurring screen) turn inactive only when the statements of the account they leave reach past the
+  last day the next one could arrive. How recent the last one is also counts from there, so a live transfer no longer
+  drops off the list when the last upload is old. A past month still shows what was booked by its end.
+- **One rule:** `recurring/StatementCoverage` (the account's last transaction, never past the day asked about) is used for
+  missed charges (CP8.5) and standing transfers.
+- Suggested recurring payments followed in CP8.7.
+
 ## CP8.5 — done
 
 540 backend tests green (4 new), 44 web; no API or web change.
@@ -37,7 +57,7 @@ the 24th falls in the earlier period; a picked range covers it.
 - **Tests:** seven existing missed-charge tests got an unrelated purchase that makes the statements cover the date they are
   about; what they assert is unchanged. One CP8.4 assertion (that the system ends a payment by today's date) went with
   the old rule.
-- **Same idea, not changed:** standing transfers on the Recurring screen still turn inactive by today's date.
+- Standing transfers followed in CP8.6.
 
 ## CP8.4 — done
 

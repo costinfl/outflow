@@ -27,9 +27,11 @@ public class AlertService {
     static final int GRACE_DAYS = 3;
 
     private final JdbcTemplate jdbc;
+    private final StatementCoverage coverage;
 
-    public AlertService(JdbcTemplate jdbc) {
+    AlertService(JdbcTemplate jdbc, StatementCoverage coverage) {
         this.jdbc = jdbc;
+        this.coverage = coverage;
     }
 
     public enum Kind { PRICE_CHANGE, MISSED }
@@ -71,7 +73,7 @@ public class AlertService {
         for (Sub s : subs) {
             int n = linkNewCharges(s);
             linked += n;
-            LocalDate asOf = coveredTo(s.accountId(), today);
+            LocalDate asOf = coverage.coveredTo(s.accountId(), today);
             withdrawUnproven(s, asOf);
             if (n > 0 && s.state().equals("ENDED")) {
                 // Charges resumed after the system ended it (two missed): active again.
@@ -157,16 +159,6 @@ public class AlertService {
         }
     }
 
-    /**
-     * The day up to which a missing charge means something: the account's last transaction, never later than today. A
-     * due date past it is only a statement not uploaded yet (CP8.5).
-     */
-    private LocalDate coveredTo(long accountId, LocalDate today) {
-        LocalDate last = jdbc.queryForObject("SELECT max(booking_date) FROM transaction WHERE account_id = ? AND superseded_by IS NULL",
-                LocalDate.class, accountId);
-        return last == null || last.isAfter(today) ? today : last;
-    }
-
     /** Two due dates in a row passed without a charge: the payment stopped. */
     static boolean missedTwice(Anchor anchor, LocalDate next, LocalDate asOf) {
         return asOf.isAfter(anchor.nextDue(next).plusDays(anchor.cadence().toleranceDays + GRACE_DAYS));
@@ -193,7 +185,7 @@ public class AlertService {
     /**
      * Nothing by the deadline → MISSED; the next due date missed too → ended by the system.
      *
-     * @param asOf how far the statements are known, see {@link #coveredTo}
+     * @param asOf how far the statements are known, see {@link StatementCoverage}
      */
     void checkMissed(Sub s, LocalDate asOf) {
         if (s.next() == null || !asOf.isAfter(s.deadline(s.next()))) {

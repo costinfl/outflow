@@ -214,6 +214,33 @@ class SubscriptionServiceTest {
         assertThat(linked(enel)).isZero();
     }
 
+    /** CP8.7: on the real (anonymized) export, whose last transaction is of 24 September 2026. */
+    @Test
+    void suggestionsDoNotFadeWhileNothingIsUploaded() throws Exception {
+        ImportFixtures.reset(jdbc);
+        account = ImportFixtures.newAccount(jdbc, "ING");
+        uploads.importOne("ing.csv", java.nio.file.Files.readAllBytes(java.nio.file.Path.of(
+                "../samples/ING Bank Romania/Tranzactii_24-09-2026_11-36-40-anonymized.csv")), Optional.of(account), Optional.empty());
+        subscriptions.refresh(LocalDate.of(2026, 9, 24));
+        var onTheLastDay = subscriptions.list();
+        assertThat(onTheLastDay).hasSize(55).allSatisfy(s -> assertThat(s.state()).isEqualTo(State.PROPOSED));
+
+        var later = subscriptions.refresh(LocalDate.of(2027, 3, 24));
+
+        assertThat(later.dropped()).isZero();
+        assertThat(later.proposed()).isZero();
+        assertThat(subscriptions.list()).isEqualTo(onTheLastDay);
+    }
+
+    @Test
+    void aSuggestionStillFadesWhenTheStatementsGoOnWithoutIt() throws Exception {
+        var before = live("NETFLIX").confidence();
+        loadCharges("CUMPARARE POS KAUFLAND", "-20.00", "2026-10-30"); // three Netflix dates later
+        subscriptions.refresh(LocalDate.of(2026, 10, 30));
+
+        assertThat(live("NETFLIX").confidence()).isLessThan(before);
+    }
+
     @Test
     void endedByTheUserStaysEnded() throws Exception {
         long id = subscriptions.confirm(live("NETFLIX").id(), Edits.NONE).id();
