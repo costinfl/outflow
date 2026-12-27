@@ -77,7 +77,10 @@ public class RecurrenceService {
      */
     public record TransferStream(Candidate candidate, Long toAccountId, LocalDate coveredTo) {}
 
-    /** Candidates across all accounts, payments and income, strongest first. */
+    /**
+     * Candidates across all accounts, payments and income, strongest first. How recent the last charge is counts from the
+     * end of its account's statements, not from {@code today}: a suggestion does not fade while nothing is uploaded (CP8.7).
+     */
     public List<Candidate> detect(LocalDate today) {
         record Key(long accountId, long merchantId, String currency, Direction direction) {}
         var groups = new LinkedHashMap<Key, List<Occurrence>>();
@@ -100,8 +103,12 @@ public class RecurrenceService {
                     k -> new ArrayList<>()).add(rs.getLong(5));
         });
         var candidates = new ArrayList<Candidate>();
-        groups.forEach((key, occurrences) -> candidates.addAll(detector.detect(new Group(key.accountId(), key.merchantId(),
-                key.currency(), occurrences, key.direction(), cuts.getOrDefault(key, List.of())), today)));
+        var covered = new java.util.HashMap<Long, LocalDate>();
+        groups.forEach((key, occurrences) -> {
+            LocalDate until = covered.computeIfAbsent(key.accountId(), id -> coverage.coveredTo(id, today));
+            candidates.addAll(detector.detect(new Group(key.accountId(), key.merchantId(), key.currency(), occurrences,
+                    key.direction(), cuts.getOrDefault(key, List.of())), until));
+        });
         candidates.sort((a, b) -> Double.compare(b.confidence(), a.confidence()));
         return candidates;
     }

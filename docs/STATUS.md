@@ -5,7 +5,7 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | M8 merged to `main` (PR #23); post-plan work on real data |
-| Last completed | **CP8.6** — standing transfers judged by the statements |
+| Last completed | **CP8.7** — suggestions judged by the statements |
 | Next | See "What is left" below; the user picks (Revolut export and the savings export are awaited from the user) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
@@ -24,6 +24,15 @@ count in totals.
 Known limit, stated in the app where pay days are set: pay days are fixed, so a salary due on Saturday the 25th that lands on Friday
 the 24th falls in the earlier period; a picked range covers it.
 
+## CP8.7 — done
+
+544 backend tests green (2 new); no API or web change.
+
+- **Suggested recurring payments** (`RecurrenceService.detect`) count how recent the last charge is from the end of the
+  account's statements (`StatementCoverage`), not from today, so none disappear while nothing is uploaded. On the real
+  sample: 55 suggestions on its last day and still the same 55 half a year later (48 after three months before). One that
+  stops within the statements fades as before. Suggestions that had gone come back at the next upload or edit.
+
 ## CP8.6 — done
 
 542 backend tests green (2 new); no API or web change.
@@ -33,9 +42,7 @@ the 24th falls in the earlier period; a picked range covers it.
   drops off the list when the last upload is old. A past month still shows what was booked by its end.
 - **One rule:** `recurring/StatementCoverage` (the account's last transaction, never past the day asked about) is used for
   missed charges (CP8.5) and standing transfers.
-- **Question for the user:** *suggested* recurring payments (`RecurrenceService.detect`) still count how recent the last
-  charge is from today. On the real sample, 55 suggestions as of the last statement day are 48 three months later with
-  nothing new uploaded (4 weekly, 3 monthly gone). Use the same rule there?
+- Suggested recurring payments followed in CP8.7.
 
 ## CP8.5 — done
 
