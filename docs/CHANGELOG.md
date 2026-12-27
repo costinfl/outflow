@@ -2,6 +2,15 @@
 
 Newest first. One entry per milestone. History only, never instructions.
 
+## After M8 — judged by the statements (2026-12-27)
+
+- **Standing transfers (CP8.6):** one turns inactive only when the statements of its account reach past the date it was
+  due, and no longer drops off the list because the last upload is old.
+- **Suggested recurring payments (CP8.7):** how recent the last charge is counts from the end of the account's statements,
+  not from today, so suggestions no longer disappear while nothing is uploaded.
+- The rule is the one missed charges follow since CP8.5, now in one place (`recurring/StatementCoverage`).
+- **Tests:** 544 backend (4 new), 44 web.
+
 ## M8 — calendar (2026-12-22)
 
 - **Calendar page (CP8.1):** every month with data in one scroll. A day opens its transactions, with the same edits as the

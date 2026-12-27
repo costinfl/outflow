@@ -6,7 +6,7 @@ _Resume entrypoint. Updated at every checkpoint._
 | --- | --- |
 | Milestone | M8 merged to `main` (PR #23); post-plan work on real data |
 | Last completed | **CP8.7** — suggestions judged by the statements |
-| Next | See "What is left" below; the user picks (Revolut export and the savings export are awaited from the user) |
+| Next | PR to `main` open, waiting for the user to merge; then "What is left" below (Revolut export and the savings export are awaited from the user) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M8 — calendar view (approved plan)
