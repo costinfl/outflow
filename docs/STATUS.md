@@ -5,8 +5,8 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | **M9** — what using the app on the real accounts showed (December 2026 exports) |
-| Last completed | **CP9.2** — the user's accounts: told apart, named, paired |
-| Next | **CP9.3** — a savings view on Home and in the calendar (then CP9.4 shops, CP9.5 anonymizer) |
+| Last completed | **CP9.3** — a savings view on Home and in the calendar |
+| Next | **CP9.4** — shops: rename a shop, look one up (then CP9.5 anonymizer) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M9 — using it on the real accounts
@@ -20,12 +20,25 @@ one still holds a first name and a full name the anonymizer missed (CP9.5). Deci
 - CP9.2 accounts: learn an account's own IBAN from its pairs, so transfers confirmed by IBAN need no question (43 savings
   transfers unpaired, 20 of them asked; their equal amounts are interchangeable); show and name counterpart accounts;
   the user's own name covers savings, Round Up, Revolut and BCR (the credit): one merchant per account instead (done).
-- CP9.3 savings view: Home and the calendar say something useful for a savings account (its transfers are not spending, so
-  Home is empty today); standing transfers among the upcoming payments. Also: recurring payments the user confirmed
-  before their account was known to be their own are still counted as payments (Committed, upcoming).
+- CP9.3 savings view: put aside, taken back and the change on Home; regular transfers among the upcoming ones; confirmed
+  payments that are really moves to an own account no longer count as commitments (done).
 - CP9.4 shops: rename a shop; look one up.
 - CP9.5 anonymizer: one-word names, and names followed by codes, in Beneficiar / Ordonator.
 - Later, when the user sends them: Revolut and BCR.
+
+## CP9.3 — done
+
+564 backend tests green (6 net new), 46 web; typecheck, build and demo build green. Checked in Chromium on both December
+exports: every "Saved" figure equals its list, for all accounts and for each one.
+
+- **Saved** (`MonthSummary.saved`, `txn/SavingsScope`): put aside, taken back, net, and the net of up to six months. Seen
+  from the current accounts (category Savings, so Round Up counts), or from the savings side when only savings accounts are
+  selected, so a pair never counts twice. The two views can differ: Round Up's account is not uploaded. Drill-through:
+  `savings=true` on the transaction list. Home shows it first for a savings account, and leaves out empty spending cards.
+- **Regular transfers among the upcoming ones** (`ExpectedCharges`, `transfer: true`): the ones the Recurring page lists as
+  active (`TransferStream.active`), except daily ones. The calendar keeps them out of expected in/out.
+- **Confirmed payments that are own transfers** (`SubscriptionService.OWN_TRANSFER`, judged by the latest charge): not
+  committed, not expected as payments, no reminders, no "missed" questions. The confirmation itself is kept.
 
 ## CP9.2 — done
 

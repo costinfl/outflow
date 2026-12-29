@@ -1101,8 +1101,13 @@ export interface components {
              */
             date: string;
             name: string;
-            /** Format: int64 */
-            subscriptionId: number;
+            /**
+             * Format: int64
+             * @description The confirmed payment; absent for a transfer
+             */
+            subscriptionId?: number;
+            /** @description A regular move between the user's own accounts: neither spending nor income */
+            transfer: boolean;
         };
         ExpenseSplit: {
             /**
@@ -1628,6 +1633,8 @@ export interface components {
              * @description DESIGN's accuracy: share of the period's spending categorized and reviewed (Scope.REVIEWED)
              */
             reviewedPct: number;
+            /** @description Money put aside and taken back; neither is spending */
+            saved: components["schemas"]["Saved"];
             /** Format: int64 */
             spentMinor: number;
             /** Format: int32 */
@@ -1970,6 +1977,27 @@ export interface components {
             transactionCount?: number;
             /** @description Transfer tie: the transaction and the transfers it could be */
             transferTie?: components["schemas"]["TransferTie"];
+        };
+        Saved: {
+            /** @description The months up to this one, oldest first */
+            months: components["schemas"]["SavedMonth"][];
+            /**
+             * Format: int64
+             * @description Put aside less taken back
+             */
+            netMinor: number;
+            /** @description Only savings accounts are selected: put aside is direction=IN in the list, else OUT */
+            onlySavings: boolean;
+            /** Format: int64 */
+            putMinor: number;
+            /** Format: int64 */
+            takenMinor: number;
+        };
+        SavedMonth: {
+            /** @example 2026-03 */
+            month: string;
+            /** Format: int64 */
+            netMinor: number;
         };
         SetCategory: {
             /** @description Answer to 'apply to this merchant from now on?': creates a rule for the merchant */
@@ -3629,6 +3657,8 @@ export interface operations {
                 subscription?: number;
                 /** @description true: only transfers between the user's own accounts */
                 transfers?: boolean;
+                /** @description true: only money put aside or taken back (the savings figures on the home screen) */
+                savings?: boolean;
                 /** @description Only money out, or only money in */
                 direction?: "OUT" | "IN";
                 /** @description Only transactions showing this mark */

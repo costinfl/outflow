@@ -50,9 +50,11 @@ public class TransactionQueries {
             rs.getObject("counterpart_id") == null ? null : rs.getString("counterpart_label"), rs.getString("counterpart_name"));
 
     private final JdbcTemplate jdbc;
+    private final SavingsScope savings;
 
-    public TransactionQueries(JdbcTemplate jdbc) {
+    public TransactionQueries(JdbcTemplate jdbc, SavingsScope savings) {
         this.jdbc = jdbc;
+        this.savings = savings;
     }
 
     /** The transactions behind a home-screen number, newest first. */
@@ -78,6 +80,9 @@ public class TransactionQueries {
         });
         if (f.transfers()) {
             where.append(" AND " + Scope.OWN_TRANSFER);
+        }
+        if (f.savings()) {
+            where.append(" AND ").append(savings.predicate(savings.onlySavings(f.slice())));
         }
         f.direction().ifPresent(d -> where.append(" AND ").append(d == TransactionFilter.Direction.OUT ? Scope.OUT : Scope.IN));
         f.mark().ifPresent(id -> {

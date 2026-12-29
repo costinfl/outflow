@@ -42,6 +42,7 @@ function PeriodTransactions() {
   const transfers = params.get('transfers') === '1'
   const direction = params.get('direction') === 'OUT' ? 'OUT' : params.get('direction') === 'IN' ? 'IN' : null
   const mark = params.get('mark')
+  const savings = params.get('savings') === '1'
   const marks = useMarks()
   const q = params.get('q') ?? ''
   const accountIds = parseAccounts(params.get('accounts'))
@@ -66,6 +67,7 @@ function PeriodTransactions() {
           ...(subscription ? { subscription: Number(subscription) } : {}),
           ...(transfers ? { transfers } : {}),
           ...(mark ? { mark: Number(mark) } : {}),
+          ...(savings ? { savings } : {}),
           ...(direction ? { direction } : {}),
           ...(q ? { q } : {}),
           ...(accountIds.length > 0 ? { accounts: accountIds } : {}),
@@ -105,6 +107,7 @@ function PeriodTransactions() {
   }
   if (transfers) chips.push({ label: 'Between my accounts', keys: ['transfers'] })
   if (direction) chips.push({ label: direction === 'OUT' ? 'Money out' : 'Money in', keys: ['direction'] })
+  if (savings) chips.push({ label: 'To and from savings', keys: ['savings'] })
   if (mark) chips.push({ label: marks.marks.find((m) => m.id === Number(mark))?.name ?? 'One mark', keys: ['mark'] })
   if (currency) chips.push({ label: currency, keys: ['currency'] })
   if (months === 3) chips.push({ label: '3 months', keys: ['months'] })
@@ -131,7 +134,7 @@ function PeriodTransactions() {
       {chips.length > 0 && (
         <ul aria-label="Filters" className="flex flex-wrap gap-2">
           {chips.map((c) => (
-            <li key={c.label}>
+            <li key={c.keys.join()}>
               <button
                 type="button"
                 onClick={() => remove(...c.keys)}

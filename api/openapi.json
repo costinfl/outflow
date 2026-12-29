@@ -473,11 +473,16 @@
             "type" : "string"
           },
           "subscriptionId" : {
+            "description" : "The confirmed payment; absent for a transfer",
             "format" : "int64",
             "type" : "integer"
+          },
+          "transfer" : {
+            "description" : "A regular move between the user's own accounts: neither spending nor income",
+            "type" : "boolean"
           }
         },
-        "required" : [ "amountKind", "amountMinor", "date", "name", "subscriptionId" ],
+        "required" : [ "amountKind", "amountMinor", "date", "name", "transfer" ],
         "type" : "object"
       },
       "ExpenseSplit" : {
@@ -1449,6 +1454,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "saved" : {
+            "$ref" : "#/components/schemas/Saved",
+            "description" : "Money put aside and taken back; neither is spending"
+          },
           "spentMinor" : {
             "format" : "int64",
             "type" : "integer"
@@ -1463,7 +1472,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "accuracyPct", "availableMonths", "baselineMonths", "categories", "categorizedPct", "committed", "currencies", "currency", "incomeMinor", "month", "months", "monthsWithData", "netMinor", "periodFrom", "rest", "reviewedPct", "spentMinor", "uncategorizedCount", "uncategorizedMinor" ],
+        "required" : [ "accuracyPct", "availableMonths", "baselineMonths", "categories", "categorizedPct", "committed", "currencies", "currency", "incomeMinor", "month", "months", "monthsWithData", "netMinor", "periodFrom", "rest", "reviewedPct", "saved", "spentMinor", "uncategorizedCount", "uncategorizedMinor" ],
         "type" : "object"
       },
       "NewAccount" : {
@@ -2006,6 +2015,50 @@
           }
         },
         "required" : [ "affectedMinor", "currency", "key", "kind", "merchantId", "name" ],
+        "type" : "object"
+      },
+      "Saved" : {
+        "properties" : {
+          "months" : {
+            "description" : "The months up to this one, oldest first",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedMonth"
+            },
+            "type" : "array"
+          },
+          "netMinor" : {
+            "description" : "Put aside less taken back",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "onlySavings" : {
+            "description" : "Only savings accounts are selected: put aside is direction=IN in the list, else OUT",
+            "type" : "boolean"
+          },
+          "putMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "takenMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "months", "netMinor", "onlySavings", "putMinor", "takenMinor" ],
+        "type" : "object"
+      },
+      "SavedMonth" : {
+        "properties" : {
+          "month" : {
+            "example" : "2026-03",
+            "type" : "string"
+          },
+          "netMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "month", "netMinor" ],
         "type" : "object"
       },
       "SetCategory" : {
@@ -4390,6 +4443,15 @@
           "description" : "true: only transfers between the user's own accounts",
           "in" : "query",
           "name" : "transfers",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "true: only money put aside or taken back (the savings figures on the home screen)",
+          "in" : "query",
+          "name" : "savings",
           "required" : false,
           "schema" : {
             "default" : false,

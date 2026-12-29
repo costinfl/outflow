@@ -10,6 +10,7 @@ import { CurrencySwitch } from './CurrencySwitch'
 import { CommittedBlock } from './CommittedBlock'
 import { MonthSwitcher } from './MonthSwitcher'
 import { PeriodToggle } from './PeriodToggle'
+import { hasSaved, onlySaved, SavedBlock } from './SavedBlock'
 import { SpentBlock } from './SpentBlock'
 import { WhereItWentBlock } from './WhereItWentBlock'
 
@@ -84,12 +85,17 @@ export function HomePage() {
         }}
       />
       {/* Desktop: two columns, the answer and its breakdown side by side. */}
-      <div className="space-y-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-4 lg:space-y-0">
-        <SpentBlock s={s} />
-        <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-          <WhereItWentBlock s={s} />
-        </div>
-        <CommittedBlock s={s} />
+      <div className="space-y-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-4 lg:space-y-0">
+        {/* A savings account is about what is put aside; its spending, if any, comes after. */}
+        {s.saved.onlySavings && <SavedBlock s={s} />}
+        {!onlySaved(s) && <SpentBlock s={s} />}
+        {!onlySaved(s) && (
+          <div className="lg:col-start-2 lg:row-span-4 lg:row-start-1">
+            <WhereItWentBlock s={s} />
+          </div>
+        )}
+        {!s.saved.onlySavings && hasSaved(s) && <SavedBlock s={s} />}
+        {!(s.saved.onlySavings && s.committed.count === 0 && s.committed.incomeCount === 0) && <CommittedBlock s={s} />}
         <AttentionBlock s={s} />
       </div>
     </>,

@@ -48,6 +48,19 @@ public class SubscriptionService {
         return refresh(LocalDate.now(clock));
     }
 
+    /**
+     * SQL over {@code subscription s}: its latest charge moved money between the user's own accounts (CP9.3). The user's
+     * confirmation stays, but it is no commitment, nothing to miss and nothing to be reminded of; the Recurring screen
+     * shows it as a standing transfer. Should the account turn out not to be theirs, it is a payment again.
+     */
+    static final String OWN_TRANSFER = " coalesce((SELECT l.transfer_state IS NOT NULL FROM transaction l"
+            + " WHERE l.subscription_id = s.id AND l.superseded_by IS NULL ORDER BY l.booking_date DESC, l.id DESC LIMIT 1), false) ";
+
+    /** The subscriptions {@link #OWN_TRANSFER} is true for. */
+    java.util.Set<Long> ownTransfers() {
+        return new HashSet<>(jdbc.queryForList("SELECT s.id FROM subscription s WHERE " + OWN_TRANSFER, Long.class));
+    }
+
     public record RefreshResult(int proposed, int updated, int dropped, int linked) {}
 
     /**

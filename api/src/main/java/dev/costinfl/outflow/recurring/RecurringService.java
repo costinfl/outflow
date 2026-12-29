@@ -73,8 +73,9 @@ public class RecurringService {
 
         var open = alerts.openBySubscription();
         var byGroup = new HashMap<GroupKind, List<Item>>();
+        var ownTransfers = subscriptions.ownTransfers();
         for (Subscription s : subscriptions.list()) {
-            if (!s.currency().equals(currency) || !slice.includes(s.accountId())
+            if (ownTransfers.contains(s.id()) || !s.currency().equals(currency) || !slice.includes(s.accountId())
                     || (s.state() != State.CONFIRMED && s.state() != State.ENDED)) {
                 continue;
             }
@@ -151,11 +152,10 @@ public class RecurringService {
         });
         return recurrence.detectTransfers(asOf, slice).stream().map(s -> {
             Candidate c = s.candidate();
-            boolean active = !s.coveredTo().isAfter(c.nextExpectedDate().plusDays(c.cadence().toleranceDays + AlertService.GRACE_DAYS));
             return new StandingTransfer(c.accountId(), c.merchantId(), names.get(c.merchantId()),
                     s.toAccountId() == null ? null : accounts.get(s.toAccountId()), c.cadence(), c.amountKind(),
                     c.expectedAmountMinor(), c.cadence().monthlyMinor(c.expectedAmountMinor()), c.occurrences(),
-                    c.lastDate(), c.nextExpectedDate(), active);
+                    c.lastDate(), c.nextExpectedDate(), s.active());
         }).sorted(Comparator.comparing(StandingTransfer::active).reversed()
                 .thenComparing(Comparator.comparingLong(StandingTransfer::monthlyMinor).reversed())
                 .thenComparing(StandingTransfer::name)).toList();

@@ -124,6 +124,7 @@ export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
     .filter((t) => !p.has('recurring') || (recurringOf(t) != null) === (p.get('recurring') === 'true'))
     .filter((t) => !p.get('subscription') || recurringOf(t)?.subscriptionId === Number(p.get('subscription')))
     .filter((t) => p.get('transfers') !== 'true' || t.transferState != null)
+    .filter((t) => p.get('savings') !== 'true' || t.categoryCode === 'SAVINGS')
     .filter((t) => !p.get('mark') || t.markId === Number(p.get('mark')))
     .filter((t) => !p.get('direction') || (p.get('direction') === 'OUT' ? t.amountMinor < 0 : t.amountMinor > 0))
     .filter((t) =>

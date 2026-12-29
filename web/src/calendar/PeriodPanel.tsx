@@ -16,7 +16,7 @@ export type PeriodControls = {
   /** The user picked these days, instead of the pay period in focus. */
   picked: boolean
   /** What is still expected in it; no figure includes it. */
-  expected: { items: ExpectedCharge[]; outMinor: number; inMinor: number }
+  expected: { items: ExpectedCharge[]; outMinor: number; inMinor: number; movedMinor: number }
   /** All of it is after the last transaction. */
   ahead: boolean
   currency: string
@@ -112,7 +112,7 @@ export function PeriodPanel({ c, stats, state, stale, overview, onPayDays, onClo
 
 /** Apart from the figures: what the confirmed recurring payments and income still bring in these days. */
 function Expected({ c }: { c: PeriodControls }) {
-  const { items, outMinor, inMinor } = c.expected
+  const { items, outMinor, inMinor, movedMinor } = c.expected
   const row = 'flex items-baseline justify-between gap-3 text-sm text-ink-2'
   return (
     <section className="space-y-2">
@@ -132,6 +132,12 @@ function Expected({ c }: { c: PeriodControls }) {
               <li className={row}>
                 <span>Payments</span>
                 <span className="tabular-nums">{formatMoney(outMinor, c.currency)}</span>
+              </li>
+            )}
+            {movedMinor > 0 && (
+              <li className={row}>
+                <span>Between my accounts</span>
+                <span className="tabular-nums">{formatMoney(movedMinor, c.currency)}</span>
               </li>
             )}
           </ul>

@@ -75,7 +75,14 @@ public class RecurrenceService {
      * A detected standing transfer, the own account it goes to (null when not paired), and how far the statements of the
      * account it leaves reach.
      */
-    public record TransferStream(Candidate candidate, Long toAccountId, LocalDate coveredTo) {}
+    public record TransferStream(Candidate candidate, Long toAccountId, LocalDate coveredTo) {
+
+        /** The next one is not overdue by those statements: listed as active, and expected in the calendar. */
+        boolean active() {
+            return !coveredTo.isAfter(candidate.nextExpectedDate()
+                    .plusDays(candidate.cadence().toleranceDays + AlertService.GRACE_DAYS));
+        }
+    }
 
     /**
      * Candidates across all accounts, payments and income, strongest first. How recent the last charge is counts from the

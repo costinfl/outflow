@@ -350,7 +350,7 @@ function StandingTransfers({
       <p className="mt-0.5 text-xs text-muted">Money you move to savings or your own accounts: shown, not in the totals.</p>
       <ul className="mt-2 divide-y divide-hairline">
         {transfers.map((t) => (
-          <li key={`${t.accountId}:${t.merchantId}:${t.expectedAmountMinor}`} className={t.active ? '' : 'opacity-70'}>
+          <li key={`${t.accountId}:${t.merchantId}:${t.expectedAmountMinor}:${t.nextExpectedDate}`} className={t.active ? '' : 'opacity-70'}>
             <Link
               to={withFilters(`/transactions?${new URLSearchParams({ month: t.lastDate.slice(0, 7), merchant: String(t.merchantId) })}`)}
               className="flex items-start justify-between gap-3 py-2.5 hover:underline"

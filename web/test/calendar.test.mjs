@@ -88,9 +88,11 @@ test('expected payments: which days they fall in, never netted against each othe
     { date: '2026-04-06', amountMinor: -4999 },
     { date: '2026-04-08', amountMinor: -21001 },
     { date: '2026-04-10', amountMinor: -100 },
+    { date: '2026-04-01', amountMinor: -500000, transfer: true },
   ]
   const next = expectedIn(e, { from: '2026-03-25', to: '2026-04-09' })
-  assert.equal(next.items.length, 3)
+  assert.equal(next.items.length, 4)
+  assert.equal(next.movedMinor, 500000, 'a move to savings is not a payment')
   assert.equal(next.inMinor, 500000)
   assert.equal(next.outMinor, 26000)
 })

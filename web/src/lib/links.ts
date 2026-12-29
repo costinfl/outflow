@@ -10,6 +10,11 @@ export function transactionsLink(month: string, scope?: TransactionScope, extra?
   return `/transactions?${p}`
 }
 
+/** Money put aside (or taken back), as the home screen's savings figures count it. */
+export function savedLink(month: string, direction?: 'OUT' | 'IN') {
+  return `/transactions?${new URLSearchParams({ month, savings: '1', ...(direction ? { direction } : {}) })}`
+}
+
 export function categoryLink(categoryId: number, month: string) {
   return `/categories/${categoryId}?${new URLSearchParams({ month })}`
 }

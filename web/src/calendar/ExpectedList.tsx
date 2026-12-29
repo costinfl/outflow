@@ -8,10 +8,11 @@ export function ExpectedList({ items, currency, days = false }: { items: Expecte
     <>
       <ul className="divide-y divide-hairline rounded-lg border border-dashed border-muted/50 text-sm text-ink-2">
         {items.map((e) => (
-          <li key={`${e.subscriptionId}:${e.date}`} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
+          <li key={`${e.name}:${e.date}:${e.amountMinor}:${e.subscriptionId ?? ''}`} className="flex items-baseline justify-between gap-3 px-3 py-1.5">
             <span className="min-w-0 truncate">
               {days && <span className="mr-2 text-xs text-muted">{formatDay(e.date)}</span>}
               {e.name}
+              {e.transfer && <span className="text-xs text-muted"> · between my accounts</span>}
             </span>
             <span className="shrink-0 tabular-nums">
               {e.amountKind === 'VARIABLE' && <span className="text-xs text-muted">about </span>}
@@ -22,9 +23,9 @@ export function ExpectedList({ items, currency, days = false }: { items: Expecte
         ))}
       </ul>
       <p className="mt-1 text-xs text-muted">
-        From your confirmed{' '}
+        From your{' '}
         <Link to="/recurring" className="text-bar underline">
-          recurring payments
+          recurring payments and regular transfers
         </Link>
         .
       </p>

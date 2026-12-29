@@ -184,7 +184,7 @@ function noData(month: string): MonthSummary {
     month, currency: 'RON', spentMinor: 0, baselineMonths: 0, incomeMinor: 0, netMinor: 0, accuracyPct: 0,
     categorizedPct: 0, uncategorizedMinor: 0, uncategorizedCount: 0, categories: [],
     rest: { spentMinor: 0, sharePct: 0, categoryCount: 0, categories: [] }, committed: { monthlyMinor: 0, count: 0, incomeMonthlyMinor: 0, incomeCount: 0 }, availableMonths: [],
-    months: 1, periodFrom: month, monthsWithData: 0, reviewedPct: 0, currencies: [],
+    months: 1, periodFrom: month, monthsWithData: 0, reviewedPct: 0, currencies: [], saved: demoSaved([], 0),
   }
 }
 
@@ -216,6 +216,7 @@ function groceriesOnly(month: string, spentMinor: number, baseline: number[]): M
     monthsWithData: 1,
     reviewedPct: 0, // keyword categories only
     currencies: ['RON'],
+    saved: demoSaved([month], 0),
   }
 }
 
@@ -261,11 +262,17 @@ const demoMonths: Record<string, MonthSummary> = {
     monthsWithData: 1,
     reviewedPct: 20, // Netflix and Enel, confirmed subscriptions: 260 of 1,300
     currencies: ['RON'],
+    saved: demoSaved(['2025-12', '2026-01', '2026-02', '2026-03'], 100000),
     insight: {
       categoryId: 1, code: 'GROCERIES', name: 'Groceries', deltaPct: -59, differenceMinor: -65000, perMonthMinor: 45000,
       usualMinor: 110000, transactionCount: 3,
     },
   },
+}
+
+/** The demo's one move to savings is March's 1,000 (ledger.ts). */
+function demoSaved(months: string[], putMinor: number): MonthSummary['saved'] {
+  return { putMinor, takenMinor: 0, netMinor: putMinor, onlySavings: false, months: months.map((m) => ({ month: m, netMinor: m === '2026-03' ? 100000 : 0 })) }
 }
 
 /** March's charges of the confirmed demo subscriptions (Netflix 49.99, Enel 210.01): the demo's reviewed spending. */
