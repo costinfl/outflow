@@ -1,0 +1,33 @@
+Titular cont: PERSON_13,,,,,,,
+Data,,,Detalii tranzactie,Debit,,Credit,Balanta
+23 septembrie 2026,,,Transfer Home'Bank,"100,00",,,"900,00"
+,,,Beneficiar:PERSON_16,,,,
+,,,Detalii:NOTE_8,,,,
+22 septembrie 2026,,,Transfer Home'Bank,"100,00",,,"1.000,00"
+,,,Beneficiar:PERSON_17,,,,
+21 septembrie 2026,,,Transfer Home'Bank,"100,00",,,"1.100,00"
+,,,Beneficiar:PERSON_18,,,,
+20 septembrie 2026,,,Incasare,,,"50,00","1.200,00"
+,,,Ordonator:PERSON_18,,,,
+19 septembrie 2026,,,Transfer Home'Bank,"100,00",,,"1.150,00"
+,,,Beneficiar:PERSON_20/708,,,,
+18 septembrie 2026,,,Transfer Home'Bank,"100,00",,,"1.250,00"
+,,,Beneficiar:PERSON_21,,,,
+17 septembrie 2026,,,Transfer Home'Bank,"10,00",,,"1.350,00"
+,,,Beneficiar:eMAG,,,,
+16 septembrie 2026,,,Transfer Home'Bank,"10,00",,,"1.360,00"
+,,,Beneficiar:Digi 12,,,,
+15 septembrie 2026,,,Transfer Home'Bank,"10,00",,,"1.370,00"
+,,,Beneficiar:Asociatia BLOCK_1,,,,
+14 septembrie 2026,,,Cumparare POS,"5,95",,,"1.380,00"
+,,,Tranzactie la:FLORARIA VIOLETA  RO  BUCURESTI,,,,
+13 septembrie 2026,,,Transfer Home'Bank,"10,00",,,"1.390,00"
+,,,Beneficiar:PERSON_12,,,,
+,,,Detalii:NOTE_7,,,,
+12 septembrie 2026,,,Transfer Home'Bank,"10,00",,,"1.400,00"
+,,,Beneficiar:J40/77/2012,,,,
+12 septembrie 2026,,,Transfer Home'Bank,"10,00",,,"1.405,00"
+,,,Beneficiar:ASOCIAŢIA BLOCK_1,,,,
+,,,Beneficiar:Asociatia BLOCK_2,,,,
+,,,Beneficiar:Asociatia Copiii Fictivi,,,,
+11 septembrie 2026,,,Transfer PERSON_16 economii,"10,00",,,"1.410,00"

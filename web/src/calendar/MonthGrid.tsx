@@ -117,7 +117,7 @@ function Grid({ month, days, selected, focusFrom, focusTo, picking, expected = N
             className={`${cell} ${tint || 'hover:bg-surface'} hover:ring-1 hover:ring-hairline hover:ring-inset`}
           >
             {number}
-            {d && <PhoneDay d={d} due={due} currency={currency} marks={dayMarks(d, marks, hidden)} recurring={recurringMark(marks, hidden)} />}
+            {d && <PhoneDay d={d} due={due} currency={currency} marks={dayMarks(d, marks, hidden)} icons={dueMarks(due, marks, hidden)} />}
             {d && <DesktopDay d={d} due={due} currency={currency} marks={marks} hidden={hidden} />}
           </button>
         )
@@ -136,6 +136,14 @@ function dayMarks(d: { items: TransactionView[] }, marks: Mark[], hidden: Hidden
 
 const recurringMark = (marks: Mark[], hidden: Hidden) => marks.find((m) => m.code === 'RECURRING' && !hidden.has(m.id))
 
+/** What the expected ones of a day are: recurring, or a move between own accounts. */
+const dueMarks = (due: ExpectedCharge[], marks: Mark[], hidden: Hidden) =>
+  marks.filter(
+    (m) =>
+      !hidden.has(m.id) &&
+      ((m.code === 'RECURRING' && due.some((e) => !e.transfer)) || (m.code === 'OWN_TRANSFER' && due.some((e) => e.transfer))),
+  )
+
 function dayLabel(date: string, d: Day<TransactionView>, due: ExpectedCharge[], currency: string, marks: Mark[]): string {
   return [
     formatWeekday(date, true),
@@ -150,7 +158,7 @@ function dayLabel(date: string, d: Day<TransactionView>, due: ExpectedCharge[], 
 type DayProps = { d: Day<TransactionView>; due: ExpectedCharge[]; currency: string; marks: Mark[] }
 
 /** Phones: which kinds of payments there were, and the day's net; in a dashed box when it is all still expected. */
-function PhoneDay({ d, due, currency, marks, recurring }: DayProps & { recurring?: Mark }) {
+function PhoneDay({ d, due, currency, marks, icons }: DayProps & { icons: Mark[] }) {
   const expectedOnly = d.items.length === 0
   return (
     <span className="flex min-h-0 flex-1 flex-col justify-between lg:hidden">
@@ -158,11 +166,11 @@ function PhoneDay({ d, due, currency, marks, recurring }: DayProps & { recurring
         {marks.slice(0, 3).map((m) => (
           <MarkIcon key={m.id} mark={m} />
         ))}
-        {due.length > 0 && recurring && !marks.includes(recurring) && (
-          <span className="flex opacity-60">
-            <MarkIcon mark={recurring} />
+        {icons.filter((m) => !marks.includes(m)).map((m) => (
+          <span key={m.id} className="flex opacity-60">
+            <MarkIcon mark={m} />
           </span>
-        )}
+        ))}
       </span>
       <span className={`truncate text-[11px] leading-4 tabular-nums ${expectedOnly ? 'self-start rounded border border-dashed border-muted/50 px-0.5 text-muted' : d.netMinor > 0 ? 'text-good' : 'text-ink'}`}>
         {expectedOnly ? formatCompact(due.reduce((sum, e) => sum + e.amountMinor, 0), currency) : formatCompact(d.netMinor, currency)}
@@ -180,6 +188,7 @@ function DesktopDay({ d, due, currency, marks, hidden: off }: DayProps & { hidde
   const hidden = d.items.slice(shown.length)
   const hiddenDue = due.length - shownDue.length
   const recurring = recurringMark(marks, off)
+  const transfer = marks.find((m) => m.code === 'OWN_TRANSFER' && !off.has(m.id))
   return (
     <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
       {shown.map((t) => {
@@ -201,11 +210,11 @@ function DesktopDay({ d, due, currency, marks, hidden: off }: DayProps & { hidde
       })}
       {shownDue.map((e) => (
         <span
-          key={`${e.subscriptionId}:${e.date}`}
+          key={`${e.name}:${e.date}:${e.amountMinor}:${e.subscriptionId ?? ''}`}
           title={`Expected: ${e.name}`}
           className="flex items-center gap-1 rounded border border-dashed border-muted/50 px-[3px] text-[11px] leading-[18px] text-muted"
         >
-          {recurring && <MarkIcon mark={recurring} />}
+          {e.transfer ? transfer && <MarkIcon mark={transfer} /> : recurring && <MarkIcon mark={recurring} />}
           <span className="min-w-0 flex-1 truncate">{e.name}</span>
           <span className="tabular-nums">{formatCompact(e.amountMinor, currency)}</span>
         </span>

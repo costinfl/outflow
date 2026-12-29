@@ -1,6 +1,7 @@
 package dev.costinfl.outflow.txn;
 
 import dev.costinfl.outflow.category.CategoryService;
+import dev.costinfl.outflow.counterpart.CounterpartService;
 import dev.costinfl.outflow.ingest.account.IbanHasher;
 import dev.costinfl.outflow.ingest.parse.Iban;
 import java.nio.ByteBuffer;
@@ -47,8 +48,11 @@ public class TransferService {
     private final IbanHasher hasher;
     private final CategoryService categories;
     private final FxRates fxRates;
+    private final CounterpartService counterparts;
 
-    public TransferService(JdbcTemplate jdbc, IbanHasher hasher, CategoryService categories, FxRates fxRates) {
+    public TransferService(JdbcTemplate jdbc, IbanHasher hasher, CategoryService categories, FxRates fxRates,
+            CounterpartService counterparts) {
+        this.counterparts = counterparts;
         this.jdbc = jdbc;
         this.hasher = hasher;
         this.categories = categories;
@@ -64,8 +68,21 @@ public class TransferService {
         }
     }
 
+    /**
+     * @param namedAccount  the own, uploaded account its counterpart IBAN is
+     * @param counterpartId the counterpart, when the statement names one
+     * @param elsewhere     its counterpart is known not to be one of the uploaded accounts
+     * @param accountKnown  the IBAN of this transaction's own account is known, so another IBAN rules it out
+     * @param mine          its counterpart is the user's, but not uploaded
+     */
     record Tx(long id, long accountId, LocalDate date, long amountMinor, String currency, Long namedAccount,
-            String state, boolean userCategorized) {}
+            String state, boolean userCategorized, Long counterpartId, boolean elsewhere, boolean accountKnown, boolean mine) {
+
+        Tx(long id, long accountId, LocalDate date, long amountMinor, String currency, Long namedAccount, String state,
+                boolean userCategorized) {
+            this(id, accountId, date, amountMinor, currency, namedAccount, state, userCategorized, null, false, false, false);
+        }
+    }
 
     /**
      * A possible pair; {@code fx}: two currencies (the amounts are not equal); {@code user}: the user picked it on a tie
@@ -88,8 +105,17 @@ public class TransferService {
     /** One run's answer: the pairs to have (the user's first), the tied edges left unpaired, and every candidate. */
     record Plan(List<Tx> txs, List<Edge> wanted, List<Edge> tied, Set<Long> used) {}
 
+    /** The plan with the accounts' IBANs as learned by the last {@link #pairAll()}. */
     private Plan plan() {
-        List<Tx> txs = load();
+        var links = new HashMap<Long, Long>();
+        jdbc.query("SELECT id, account_id FROM counterpart WHERE account_id IS NOT NULL AND household_id = ?", rs -> {
+            links.put(rs.getLong(1), rs.getLong(2));
+        }, HOUSEHOLD);
+        return plan(links);
+    }
+
+    private Plan plan(Map<Long, Long> links) {
+        List<Tx> txs = load(links);
         var rates = new Rates(fxRates.all());
         var byId = new HashMap<Long, Tx>();
         txs.forEach(t -> byId.put(t.id(), t));
@@ -123,18 +149,22 @@ public class TransferService {
         return new Plan(txs, wanted, tied, used);
     }
 
-    private List<Tx> load() {
+    private List<Tx> load(Map<Long, Long> links) {
         var ownAccounts = new HashMap<ByteBuffer, Long>();
         jdbc.query("SELECT id, iban_hash FROM account WHERE household_id = ? AND iban_hash IS NOT NULL", rs -> {
             ownAccounts.put(ByteBuffer.wrap(rs.getBytes(2)), rs.getLong(1));
         }, HOUSEHOLD);
+        var known = new HashSet<>(ownAccounts.values());
+        known.addAll(links.values());
 
         // Candidates: everything not given a non-transfer category by the user (a user decision wins).
         return jdbc.query("""
                 SELECT t.id, t.account_id, t.booking_date, t.amount_minor, t.currency,
                        concat_ws(' ', t.counterparty_raw, t.description_raw) AS text, t.transfer_state,
-                       t.category_source = 'USER' AS user_categorized
+                       t.category_source = 'USER' AS user_categorized, t.counterpart_id,
+                       coalesce(cp.belongs IN ('CURRENT', 'SAVINGS') OR (cp.round_up AND cp.belongs IS NULL), false) AS mine
                 FROM transaction t LEFT JOIN category c ON c.id = t.category_id
+                LEFT JOIN counterpart cp ON cp.id = t.counterpart_id
                 WHERE t.household_id = ? AND t.amount_minor <> 0 AND t.superseded_by IS NULL
                   AND (t.category_source IS DISTINCT FROM 'USER' OR c.kind = 'TRANSFER')""", (rs, i) -> {
             long account = rs.getLong(2);
@@ -146,14 +176,23 @@ public class TransferService {
                     break;
                 }
             }
+            Long counterpart = (Long) rs.getObject(9);
+            if (named == null && counterpart != null && links.containsKey(counterpart) && links.get(counterpart) != account) {
+                named = links.get(counterpart);
+            }
             return new Tx(rs.getLong(1), account, rs.getObject(3, LocalDate.class), rs.getLong(4), rs.getString(5), named,
-                    rs.getString(7), rs.getBoolean(8));
+                    rs.getString(7), rs.getBoolean(8), counterpart, counterpart != null && named == null, known.contains(account),
+                    named == null && rs.getBoolean(10));
         }, HOUSEHOLD);
     }
 
     @Transactional
     public Result pairAll() {
-        Plan plan = plan();
+        // First without what earlier runs learned, so the result never depends on the order of uploads.
+        var links = new HashMap<>(counterparts.knownAccounts());
+        links.putAll(learn(plan(links), links));
+        counterparts.storeAccounts(links);
+        Plan plan = plan(links);
         Set<Long> used = plan.used();
         List<Edge> wanted = plan.wanted();
 
@@ -192,10 +231,12 @@ public class TransferService {
             if (used.contains(t.id())) {
                 continue;
             }
-            if (t.namedAccount() != null) {
-                if (!"PROVISIONAL".equals(t.state())) {
-                    jdbc.update("UPDATE transaction SET transfer_pair_id = NULL, transfer_state = 'PROVISIONAL', "
-                            + "transfer_account_id = ? WHERE id = ?", t.namedAccount(), t.id());
+            if (t.namedAccount() != null || t.mine()) {
+                int changed = jdbc.update("""
+                        UPDATE transaction SET transfer_pair_id = NULL, transfer_state = 'PROVISIONAL', transfer_account_id = ?
+                        WHERE id = ? AND (transfer_state IS DISTINCT FROM 'PROVISIONAL' OR transfer_account_id IS DISTINCT FROM ?)""",
+                        t.namedAccount(), t.id(), t.namedAccount());
+                if (changed > 0) {
                     categorizeAsTransfer(t);
                     provisional++;
                 }
@@ -207,7 +248,55 @@ public class TransferService {
         if (dissolved) {
             categories.categorizeAll(); // what is no longer a transfer gets its ordinary category back
         }
+        categorizeSavings();
         return new Result(pairs, provisional);
+    }
+
+    /** Pairs an IBAN must be confirmed by before it is taken for an account's own. */
+    static final int LEARN_FROM = 3;
+
+    /**
+     * Which uploaded account an IBAN is (CP9.2): statements without their own IBAN still show it from the other side.
+     * When the transfers with one IBAN pair with one account again and again, it is that account's: at least
+     * {@value #LEARN_FROM} pairs, nine in ten of its pairs, and half of its transactions in the days both statements cover.
+     */
+    static Map<Long, Long> learn(Plan plan, Map<Long, Long> known) {
+        var votes = new TreeMap<Long, Map<Long, Integer>>(); // counterpart → account → pairs
+        for (Edge e : plan.wanted()) {
+            if (!e.fx()) {
+                vote(votes, e.out(), e.in().accountId());
+                vote(votes, e.in(), e.out().accountId());
+            }
+        }
+        var first = new HashMap<Long, LocalDate>();
+        var last = new HashMap<Long, LocalDate>();
+        for (Tx t : plan.txs()) {
+            first.merge(t.accountId(), t.date(), (a, b) -> a.isBefore(b) ? a : b);
+            last.merge(t.accountId(), t.date(), (a, b) -> a.isAfter(b) ? a : b);
+        }
+        record Found(long counterpart, int pairs) {}
+        var best = new HashMap<Long, Found>(); // account → its IBAN
+        votes.forEach((counterpart, accounts) -> {
+            int all = accounts.values().stream().mapToInt(Integer::intValue).sum();
+            var top = accounts.entrySet().stream().max(Map.Entry.<Long, Integer>comparingByValue()
+                    .thenComparing(Map.Entry.comparingByKey(Comparator.reverseOrder()))).orElseThrow();
+            long account = top.getKey();
+            long seen = plan.txs().stream().filter(t -> java.util.Objects.equals(t.counterpartId(), counterpart)
+                    && !t.date().isBefore(first.get(account)) && !t.date().isAfter(last.get(account))).count();
+            if (!known.containsKey(counterpart) && !known.containsValue(account) && top.getValue() >= LEARN_FROM
+                    && 10 * top.getValue() >= 9 * all && 2L * top.getValue() >= seen) {
+                best.merge(account, new Found(counterpart, top.getValue()), (a, b) -> b.pairs() > a.pairs() ? b : a);
+            }
+        });
+        var learned = new HashMap<Long, Long>();
+        best.forEach((account, f) -> learned.put(f.counterpart(), account));
+        return learned;
+    }
+
+    private static void vote(Map<Long, Map<Long, Integer>> votes, Tx t, long account) {
+        if (t.counterpartId() != null) {
+            votes.computeIfAbsent(t.counterpartId(), k -> new HashMap<>()).merge(account, 1, Integer::sum);
+        }
     }
 
     /** No longer a transfer: drop the transfer fields and the SYSTEM category (a user's category stays). */
@@ -268,7 +357,8 @@ public class TransferService {
     static Edge edge(Tx out, Tx in, boolean user, Rates rates) {
         if (out.amountMinor() >= 0 || in.amountMinor() <= 0 || in.accountId() == out.accountId()
                 || (out.namedAccount() != null && out.namedAccount() != in.accountId())
-                || (in.namedAccount() != null && in.namedAccount() != out.accountId())) {
+                || (in.namedAccount() != null && in.namedAccount() != out.accountId())
+                || (out.elsewhere() && in.accountKnown()) || (in.elsewhere() && out.accountKnown())) {
             return null;
         }
         boolean iban = out.namedAccount() != null || in.namedAccount() != null;
@@ -289,7 +379,8 @@ public class TransferService {
     /**
      * Greedy matching, one quality level (gap, IBAN, equal amounts) at a time. Within a level, a transaction with more than one free
      * partner is a tie: it and its partners at that level stay unpaired (DESIGN: "ties go to review"), and the edges
-     * between them go to {@code tied}.
+     * between them go to {@code tied}. Where both sides name each other's account there is no doubt that they are the
+     * user's, only which of several equal ones belongs to which: any choice is right, so they are matched in order.
      */
     static List<Edge> choose(List<Edge> edges, Set<Long> used, List<Edge> tied) {
         var chosen = new ArrayList<Edge>();
@@ -300,6 +391,14 @@ public class TransferService {
             while (j < edges.size() && edges.get(j).businessDays() == edges.get(i).businessDays()
                     && edges.get(j).iban() == edges.get(i).iban() && edges.get(j).fx() == edges.get(i).fx()) {
                 j++;
+            }
+            for (Edge e : edges.subList(i, j)) {
+                if (e.out().namedAccount() != null && e.in().namedAccount() != null
+                        && free(e.out(), used, blocked) && free(e.in(), used, blocked)) {
+                    chosen.add(e);
+                    used.add(e.out().id());
+                    used.add(e.in().id());
+                }
             }
             var level = edges.subList(i, j).stream()
                     .filter(e -> free(e.out(), used, blocked) && free(e.in(), used, blocked)).toList();
@@ -363,6 +462,22 @@ public class TransferService {
 
     private static String source(Edge e) {
         return e.user() ? "USER" : "AUTO";
+    }
+
+    /**
+     * Money to or from an account of kind SAVINGS is Savings, not just Transfer (CP9.1). Set over all own-account
+     * transfers the user did not categorize, so it also follows a change of the account's kind.
+     */
+    private void categorizeSavings() {
+        jdbc.update("""
+                UPDATE transaction t SET category_id = w.id
+                FROM (SELECT x.id AS transaction_id, c.id
+                      FROM transaction x JOIN account a ON a.id = x.account_id LEFT JOIN account b ON b.id = x.transfer_account_id
+                      LEFT JOIN counterpart cp ON cp.id = x.counterpart_id AND x.transfer_account_id IS NULL
+                      JOIN category c ON c.code = CASE WHEN 'SAVINGS' IN (a.kind, coalesce(b.kind, cp.belongs,
+                                                           CASE WHEN cp.round_up THEN 'SAVINGS' END, '')) THEN 'SAVINGS' ELSE 'TRANSFER' END
+                      WHERE x.transfer_state IS NOT NULL AND x.category_source = 'SYSTEM') w
+                WHERE t.id = w.transaction_id AND t.category_id IS DISTINCT FROM w.id""");
     }
 
     /** Category TRANSFER, source SYSTEM, unless the user categorized the transaction (then it already is a transfer). */

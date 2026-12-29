@@ -48,6 +48,19 @@ public class SubscriptionService {
         return refresh(LocalDate.now(clock));
     }
 
+    /**
+     * SQL over {@code subscription s}: its latest charge moved money between the user's own accounts (CP9.3). The user's
+     * confirmation stays, but it is no commitment, nothing to miss and nothing to be reminded of; the Recurring screen
+     * shows it as a standing transfer. Should the account turn out not to be theirs, it is a payment again.
+     */
+    static final String OWN_TRANSFER = " coalesce((SELECT l.transfer_state IS NOT NULL FROM transaction l"
+            + " WHERE l.subscription_id = s.id AND l.superseded_by IS NULL ORDER BY l.booking_date DESC, l.id DESC LIMIT 1), false) ";
+
+    /** The subscriptions {@link #OWN_TRANSFER} is true for. */
+    java.util.Set<Long> ownTransfers() {
+        return new HashSet<>(jdbc.queryForList("SELECT s.id FROM subscription s WHERE " + OWN_TRANSFER, Long.class));
+    }
+
     public record RefreshResult(int proposed, int updated, int dropped, int linked) {}
 
     /**
@@ -64,6 +77,12 @@ public class SubscriptionService {
     public RefreshResult refresh(LocalDate today) {
         // A pending charge replaced by its posted version is no longer one of a subscription's charges.
         jdbc.update("UPDATE transaction SET subscription_id = NULL WHERE superseded_by IS NOT NULL AND subscription_id IS NOT NULL");
+        // Its charges are under another name now (an alias, an account told apart): the subscription goes with them.
+        jdbc.update("""
+                UPDATE subscription s SET merchant_id = x.merchant_id, updated_at = now()
+                FROM (SELECT subscription_id, min(merchant_id) AS merchant_id FROM transaction
+                      WHERE subscription_id IS NOT NULL GROUP BY subscription_id HAVING min(merchant_id) = max(merchant_id)) x
+                WHERE x.subscription_id = s.id AND s.merchant_id <> x.merchant_id""");
         // Confirmed subscriptions claim their new charges first, so a price change is not proposed as a new stream.
         int claimed = alerts.check(today);
         List<Subscription> live = new ArrayList<>(jdbc.query(

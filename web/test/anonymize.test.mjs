@@ -14,6 +14,7 @@ for (const [raw, expected, encoding] of [
   ['raw-ro-cp1250.csv', 'expected-ro-cp1250.csv', 'windows-1250'],
   ['raw-generic-utf8-bom.csv', 'expected-generic-utf8-bom.csv', 'utf-8'],
   ['raw-ing-utf8.csv', 'expected-ing-utf8.csv', 'utf-8'],
+  ['raw-ing-names.csv', 'expected-ing-names.csv', 'utf-8'],
 ]) {
   test(`byte-identical to the Java tool: ${raw}`, async () => {
     const r = await anonymize(bytes(raw), { seed: 'parity', names })
@@ -62,6 +63,29 @@ test('people in Beneficiar / Ordonator fields are replaced everywhere; organisat
   }
   assert.equal(r.detectedNames, 5) // 3 payers and payees, 2 officers signing the page
   assert.deepEqual(r.keptCounterparties, ['DIGI ROMANIA SA', 'EXEMPLU SOFTWARE S.R.L.', 'Revolut'])
+})
+
+test('one-word names, initials, codes and references after a name are caught; brands and shops are kept', async () => {
+  const r = await anonymize(bytes('raw-ing-names.csv'), { seed: 'parity', names })
+  const field = (name) => [...r.text.matchAll(/(?:Beneficiar|Ordonator):([^,]*)/g)].map((m) => m[1])[name]
+  for (const person of ['Violeta', 'Radu', 'RADU', 'B2C-A9', 'Dana', 'Ștefan', 'economii Violeta']) {
+    assert.ok(!r.text.includes(person), `still contains ${person}`)
+  }
+  assert.match(field(0), /^PERSON_\d+$/)
+  assert.match(field(1), /^PERSON_\d+$/, 'the initial and its dot go too')
+  assert.equal(field(2), field(3), 'with an apartment, or last name first: the same person')
+  assert.match(field(4), /^PERSON_\d+\/708$/)
+  assert.ok(r.text.includes('Tranzactie la:FLORARIA VIOLETA'), 'a shop keeps its name')
+  assert.deepEqual(r.keptCounterparties, ['ASOCIAŢIA BLOCK_1', 'Asociatia BLOCK_1', 'Asociatia BLOCK_2', 'Asociatia Copiii Fictivi', 'Digi 12', 'J40/77/2012', 'eMAG'])
+  assert.ok(!/B2C|Inventata/i.test(r.text), 'an owners association does not say where the user lives')
+})
+
+test('running it again keeps earlier fakes and never gives their numbers to someone else', async () => {
+  const first = await anonymize(bytes('raw-ing-names.csv'), { seed: 'parity', names })
+  assert.equal(first.text.match(/PERSON_12\b/g).length, 1, 'the PERSON_12 that was there already')
+  assert.equal(first.text.match(/NOTE_7\b/g).length, 1)
+  const again = await anonymize(first.bytes, { seed: 'parity', names })
+  assert.equal(again.text, first.text)
 })
 
 test('the bank officers signing each page are replaced; their titles and the bank are kept', async () => {

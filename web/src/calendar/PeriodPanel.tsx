@@ -16,7 +16,7 @@ export type PeriodControls = {
   /** The user picked these days, instead of the pay period in focus. */
   picked: boolean
   /** What is still expected in it; no figure includes it. */
-  expected: { items: ExpectedCharge[]; outMinor: number; inMinor: number }
+  expected: { items: ExpectedCharge[]; outMinor: number; inMinor: number; movedMinor: number }
   /** All of it is after the last transaction. */
   ahead: boolean
   currency: string
@@ -112,7 +112,7 @@ export function PeriodPanel({ c, stats, state, stale, overview, onPayDays, onClo
 
 /** Apart from the figures: what the confirmed recurring payments and income still bring in these days. */
 function Expected({ c }: { c: PeriodControls }) {
-  const { items, outMinor, inMinor } = c.expected
+  const { items, outMinor, inMinor, movedMinor } = c.expected
   const row = 'flex items-baseline justify-between gap-3 text-sm text-ink-2'
   return (
     <section className="space-y-2">
@@ -134,6 +134,12 @@ function Expected({ c }: { c: PeriodControls }) {
                 <span className="tabular-nums">{formatMoney(outMinor, c.currency)}</span>
               </li>
             )}
+            {movedMinor > 0 && (
+              <li className={row}>
+                <span>Between my accounts</span>
+                <span className="tabular-nums">{formatMoney(movedMinor, c.currency)}</span>
+              </li>
+            )}
           </ul>
           <ExpectedList items={items} currency={c.currency} days />
         </>
@@ -148,6 +154,17 @@ function Figures({ s, stale }: { s: PeriodStats; stale: boolean }) {
   // The figures' own days, not the ones in focus: while the next answer loads, a link still opens what it shows.
   const link = (extra?: Parameters<typeof daysLink>[1]) => withFilters(daysLink(s, extra), { period: false })
   const max = Math.max(...s.categories.map((c) => c.spentMinor), 1)
+  const [more, setMore] = useState(false)
+  const category = (c: PeriodStats['categories'][number]) => (
+    <Figure
+      key={c.categoryId ?? 'none'}
+      name={c.name}
+      amount={money(c.spentMinor)}
+      bar={c.spentMinor / max}
+      neutral={c.categoryId == null}
+      to={link({ scope: 'spend', ...(c.categoryId == null ? { uncategorized: true } : { category: c.categoryId }) })}
+    />
+  )
   return (
     <div aria-busy={stale} className={`space-y-4 ${stale ? 'opacity-50' : ''}`}>
       <ul className="space-y-0.5">
@@ -182,24 +199,23 @@ function Figures({ s, stale }: { s: PeriodStats; stale: boolean }) {
         <section>
           <h3 className="text-xs font-medium text-muted">Where it went</h3>
           <ul className="mt-1 space-y-1.5">
-            {s.categories.map((c) => (
-              <Figure
-                key={c.categoryId ?? 'none'}
-                name={c.name}
-                amount={money(c.spentMinor)}
-                bar={c.spentMinor / max}
-                neutral={c.categoryId == null}
-                to={link({ scope: 'spend', ...(c.categoryId == null ? { uncategorized: true } : { category: c.categoryId }) })}
-              />
-            ))}
+            {s.categories.map(category)}
             {s.restCount > 0 && (
-              <li className="flex items-baseline justify-between gap-3 text-sm text-ink-2">
-                <span>
-                  {s.restCount} more {s.restCount === 1 ? 'category' : 'categories'}
-                </span>
-                <span className="tabular-nums">{money(s.restMinor)}</span>
+              <li>
+                <button
+                  type="button"
+                  aria-expanded={more}
+                  onClick={() => setMore(!more)}
+                  className="-mx-2 flex w-[calc(100%+1rem)] items-baseline justify-between gap-3 rounded-lg px-2 py-0.5 text-left text-sm text-ink-2 hover:bg-page"
+                >
+                  <span>
+                    <span aria-hidden>{more ? '▾' : '▸'}</span> {s.restCount} more {s.restCount === 1 ? 'category' : 'categories'}
+                  </span>
+                  <span className="tabular-nums">{money(s.restMinor)}</span>
+                </button>
               </li>
             )}
+            {more && s.rest.map(category)}
           </ul>
         </section>
       )}

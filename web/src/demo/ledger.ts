@@ -16,6 +16,7 @@ const CATEGORIES: Record<number, { code: string; name: string; kind: 'SPEND' | '
   11: { code: 'SHOPPING', name: 'Shopping', kind: 'SPEND' },
   15: { code: 'INCOME', name: 'Income', kind: 'INCOME' },
   16: { code: 'TRANSFER', name: 'Transfer', kind: 'TRANSFER' },
+  21: { code: 'SAVINGS', name: 'Savings', kind: 'TRANSFER' },
 }
 
 // [date, merchant id, merchant key, display name, amount minor, category id | null, bank text]
@@ -34,18 +35,20 @@ const ROWS: [string, number, string, string, number, number | null, string][] = 
   ['2026-03-08', 7, 'ENEL', 'Enel', -21001, 5, 'ENEL ENERGIE FACTURA 1'],
   ['2026-03-11', 8, 'ZZ WIDGETS', 'Zz Widgets', -4000, null, 'CUMPARARE POS ZZ WIDGETS'],
   ['2026-03-10', 9, 'SALARIU ACME SRL', 'Salariu Acme Srl', 500000, 15, 'INCASARE SALARIU ACME SRL'],
-  ['2026-03-12', 10, 'CONT ECONOMII', 'Cont Economii', -100000, 16, 'TRANSFER CATRE CONT ECONOMII'],
+  ['2026-03-12', 10, 'CONT ECONOMII', 'Cont Economii', -100000, 21, 'TRANSFER CATRE CONT ECONOMII'],
   ['2026-03-13', 11, 'ZZ INFLOW', 'Zz Inflow', 3000, null, 'INCASARE ZZ INFLOW'],
 ]
 
 const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amountMinor, categoryId, description], i) => ({
   id: i + 1,
   accountId: 1,
+  accountName: 'Main',
   bookingDate: date,
   amountMinor,
   currency: 'RON',
   sharedMinor: 0,
   repaidMinor: 0,
+  merchantId,
   merchantName: name,
   merchantKey: key,
   description,
@@ -55,12 +58,10 @@ const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amount
     : {}),
   // The savings transfer: the demo has only Main's statement, so it is one-sided, recognised by the Savings IBAN.
   ...(key === 'CONT ECONOMII'
-    ? { categorySource: 'SYSTEM', categoryConfidence: 1, transferState: 'PROVISIONAL', transferAccountName: 'Savings' }
+    ? { categorySource: 'SYSTEM', categoryConfidence: 1, transferState: 'PROVISIONAL', transferAccountName: 'Savings', counterpartId: 1, counterpartLabel: 'ING ···0001' }
     : {}),
   // Illustrative: the demo's own mark "Getting around" is on Bolt and Omv.
   ...(key === 'CONT ECONOMII' ? { markId: 2 } : merchantId === 3 || merchantId === 4 ? { markId: 4 } : {}),
-  // merchant id is not part of TransactionView; kept for the merchant filter below
-  ...({ merchantId } as object),
 }))
 
 
@@ -70,7 +71,7 @@ const RECURRING: Record<number, { subscriptionId: number; name: string; cadence:
   7: { subscriptionId: 2, name: 'Enel', cadence: 'MONTHLY' },
   9: { subscriptionId: 5, name: 'Salariu Acme Srl', cadence: 'MONTHLY' },
 }
-const recurringOf = (t: TransactionView) => RECURRING[(t as unknown as { merchantId: number }).merchantId]
+const recurringOf = (t: TransactionView) => RECURRING[t.merchantId]
 // Charges of the demo's confirmed recurring payments show which one they belong to.
 for (const t of LEDGER) {
   const r = recurringOf(t)
@@ -88,6 +89,14 @@ function amountQuery(q: string): number | undefined {
   const decimals = sep >= 0 && s.length - sep - 1 <= 2
   const units = (decimals ? s.slice(0, sep) : s).replace(/[.,]/g, '')
   return Number(units + (decimals ? (s.slice(sep + 1) + '00').slice(0, 2) : '00'))
+}
+
+/** One shop: only card purchases can be looked up on the web, as in the real API (ShopSearch). */
+export function demoShop(url: URL): GetResponse<'/api/merchants/{id}'> {
+  const id = Number(url.pathname.split('/').pop())
+  const t = LEDGER.find((x) => x.merchantId === id)
+  const bought = /^(CUMPARARE POS|PLATA CARD) /.test(t?.description ?? '')
+  return { id, name: t?.merchantName ?? 'Shop', renamable: t != null && t.counterpartId == null, ...(t && bought ? { search: t.merchantName } : {}) }
 }
 
 /** The demo ledger rows in the accounts filter (?accounts=…, repeated); all rows are the Main account's. */
@@ -118,10 +127,11 @@ export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
     .filter((t) => (scope === 'SPEND' ? inSpend(t) : scope === 'INCOME' ? kindOf(t) === 'INCOME' : true))
     .filter((t) => !p.get('category') || t.categoryId === Number(p.get('category')))
     .filter((t) => p.get('uncategorized') !== 'true' || t.categoryId == null)
-    .filter((t) => !p.get('merchant') || (t as unknown as { merchantId: number }).merchantId === Number(p.get('merchant')))
+    .filter((t) => !p.get('merchant') || t.merchantId === Number(p.get('merchant')))
     .filter((t) => !p.has('recurring') || (recurringOf(t) != null) === (p.get('recurring') === 'true'))
     .filter((t) => !p.get('subscription') || recurringOf(t)?.subscriptionId === Number(p.get('subscription')))
     .filter((t) => p.get('transfers') !== 'true' || t.transferState != null)
+    .filter((t) => p.get('savings') !== 'true' || t.categoryCode === 'SAVINGS')
     .filter((t) => !p.get('mark') || t.markId === Number(p.get('mark')))
     .filter((t) => !p.get('direction') || (p.get('direction') === 'OUT' ? t.amountMinor < 0 : t.amountMinor > 0))
     .filter((t) =>
@@ -160,7 +170,7 @@ export function demoCategory(url: URL): GetResponse<'/api/insights/categories/{i
       continue
     }
     const e = byMerchant.get(t.merchantKey) ?? {
-      merchantId: (t as unknown as { merchantId: number }).merchantId,
+      merchantId: t.merchantId,
       name: t.merchantName,
       amountMinor: 0,
       transactionCount: 0,
@@ -225,6 +235,7 @@ export function demoStats(url: URL): GetResponse<'/api/calendar/stats'> {
     categories: ranked.slice(0, 5),
     restMinor: rest.reduce((s, c) => s + c.spentMinor, 0),
     restCount: rest.length,
+    rest,
     marks: [{ markId: 4, outMinor: -total({ mark: '4', direction: 'OUT' }).totalMinor || 0, inMinor: total({ mark: '4', direction: 'IN' }).totalMinor }],
   }
 }
@@ -246,3 +257,11 @@ export function demoTransactionMark(url: URL): GetResponse<'/api/transactions/{i
     similar: LEDGER.filter((x) => x.merchantKey === t?.merchantKey).length,
   }
 }
+
+/** The demo's savings transfer names one account; Main itself is never on the other side. */
+export const demoCounterparts: GetResponse<'/api/counterparts'> = [
+  {
+    id: 1, label: 'ING ···0001', ibanMasked: 'RO00 •••• 0001', holder: 'Cont Economii', accountId: 2, learned: true, roundUp: false,
+    maybeMine: false, transactions: 1, lastDate: '2026-03-12',
+  },
+]

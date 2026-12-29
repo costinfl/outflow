@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
+import { ShopTools } from './ShopTools'
+import { BetweenAccounts } from '../accounts/BetweenAccounts'
 import { api, isDemo } from '../api/client'
 import type { Account, Category, TransactionList, TransactionView } from '../api/types'
 import { MarkControl } from '../marks/MarkControl'
@@ -41,6 +43,7 @@ function PeriodTransactions() {
   const transfers = params.get('transfers') === '1'
   const direction = params.get('direction') === 'OUT' ? 'OUT' : params.get('direction') === 'IN' ? 'IN' : null
   const mark = params.get('mark')
+  const savings = params.get('savings') === '1'
   const marks = useMarks()
   const q = params.get('q') ?? ''
   const accountIds = parseAccounts(params.get('accounts'))
@@ -65,6 +68,7 @@ function PeriodTransactions() {
           ...(subscription ? { subscription: Number(subscription) } : {}),
           ...(transfers ? { transfers } : {}),
           ...(mark ? { mark: Number(mark) } : {}),
+          ...(savings ? { savings } : {}),
           ...(direction ? { direction } : {}),
           ...(q ? { q } : {}),
           ...(accountIds.length > 0 ? { accounts: accountIds } : {}),
@@ -104,6 +108,7 @@ function PeriodTransactions() {
   }
   if (transfers) chips.push({ label: 'Between my accounts', keys: ['transfers'] })
   if (direction) chips.push({ label: direction === 'OUT' ? 'Money out' : 'Money in', keys: ['direction'] })
+  if (savings) chips.push({ label: 'To and from savings', keys: ['savings'] })
   if (mark) chips.push({ label: marks.marks.find((m) => m.id === Number(mark))?.name ?? 'One mark', keys: ['mark'] })
   if (currency) chips.push({ label: currency, keys: ['currency'] })
   if (months === 3) chips.push({ label: '3 months', keys: ['months'] })
@@ -130,7 +135,7 @@ function PeriodTransactions() {
       {chips.length > 0 && (
         <ul aria-label="Filters" className="flex flex-wrap gap-2">
           {chips.map((c) => (
-            <li key={c.label}>
+            <li key={c.keys.join()}>
               <button
                 type="button"
                 onClick={() => remove(...c.keys)}
@@ -274,15 +279,17 @@ export function TransactionRow({ t, categories, onChanged }: { t: TransactionVie
       {open && (
         <div className="space-y-2 px-3 pb-3 text-sm">
           <p className="rounded-lg bg-page px-2 py-1.5 font-mono text-xs break-words text-ink-2">{t.description}</p>
+          <ShopTools merchantId={t.merchantId} onRenamed={onChanged} />
+          <BetweenAccounts t={t} onChanged={onChanged} />
           {t.transferState && (
             <p className="text-xs text-ink-2">
-              {t.amountMinor < 0 ? 'Transfer to' : 'Transfer from'} your {t.transferAccountName ?? 'other'} account
+              {t.amountMinor < 0 ? 'Transfer to' : 'Transfer from'} your {t.transferAccountName ?? t.counterpartLabel ?? 'other'} account
               {t.transferState === 'PAIRED' && t.transferCurrency && t.transferCurrency !== t.currency && t.transferAmountMinor != null
                 ? ` (${formatMoney(Math.abs(t.transferAmountMinor), t.transferCurrency)} ${t.amountMinor < 0 ? 'arrived' : 'left'} there)`
                 : ''}
               {t.transferState === 'PAIRED'
                 ? ': both sides found, not counted as spending.'
-                : ` (recognised by its IBAN; upload the ${t.transferAccountName ?? 'other'} statement to confirm). Not counted as spending.`}
+                : ` (recognised by its IBAN; upload the ${t.transferAccountName ?? t.counterpartLabel ?? 'other'} statement to confirm). Not counted as spending.`}
             </p>
           )}
           {t.repaidMinor > 0 && (

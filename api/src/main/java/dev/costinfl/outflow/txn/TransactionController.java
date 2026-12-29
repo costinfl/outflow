@@ -70,6 +70,8 @@ public class TransactionController {
             @RequestParam(required = false) Long subscription,
             @Parameter(description = "true: only transfers between the user's own accounts")
             @RequestParam(defaultValue = "false") boolean transfers,
+            @Parameter(description = "true: only money put aside or taken back (the savings figures on the home screen)")
+            @RequestParam(defaultValue = "false") boolean savings,
             @Parameter(description = "Only money out, or only money in")
             @RequestParam(required = false) TransactionFilter.Direction direction,
             @Parameter(description = "Only transactions showing this mark") @RequestParam(required = false) Long mark) {
@@ -92,6 +94,7 @@ public class TransactionController {
         if (recurring != null) f = f.recurringOnly(recurring);
         if (subscription != null) f = f.ofSubscription(subscription);
         if (transfers) f = f.ownTransfers();
+        if (savings) f = f.savingsOnly();
         if (direction != null) f = f.going(direction);
         if (mark != null) f = f.marked(mark);
         var items = transactions.list(f);

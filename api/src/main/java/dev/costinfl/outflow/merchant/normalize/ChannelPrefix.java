@@ -15,7 +15,7 @@ public final class ChannelPrefix implements MerchantStep {
             "TRANSFER CATRE", "TRANSFER DIN", "TRANZACTIE CARD", "TRANZACTIE", "CARD PAYMENT", "CARD PURCHASE",
             "PAYPAL *", "PAYPAL*", "PAYPAL", "SQ *", "SUMUP *", "SUMUP*",
             // Romanian card processors and resellers, seen in real ING exports
-            "PAYU *", "PAYU*", "MOBILPAY *", "MOBILPAY*", "NETOPIA *", "NETOPIA*", "NYX *", "NYX*", "MPY *", "MPY*",
+            "PAYU *", "PAYU*", "MOBILPAY *", "MOBILPAY*", "NETOPIA *", "NETOPIA*", "NTP *", "NTP*", "NYX *", "NYX*", "MPY *", "MPY*",
             "EP *", "EP*", "PADDLE.NET *", "PADDLE.NET*",
             "INCASARE", "TRANSFER", "PLATA", "ONLINE", "POS");
 

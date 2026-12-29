@@ -223,7 +223,7 @@ class SubscriptionServiceTest {
                 "../samples/ING Bank Romania/Tranzactii_24-09-2026_11-36-40-anonymized.csv")), Optional.of(account), Optional.empty());
         subscriptions.refresh(LocalDate.of(2026, 9, 24));
         var onTheLastDay = subscriptions.list();
-        assertThat(onTheLastDay).hasSize(55).allSatisfy(s -> assertThat(s.state()).isEqualTo(State.PROPOSED));
+        assertThat(onTheLastDay).hasSize(57).allSatisfy(s -> assertThat(s.state()).isEqualTo(State.PROPOSED));
 
         var later = subscriptions.refresh(LocalDate.of(2027, 3, 24));
 

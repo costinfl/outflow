@@ -1,5 +1,5 @@
 import type { GetPath, GetResponse } from '../api/types'
-import { demoAccountsInclude, demoCategory, demoCalendar, demoMarks, demoStats, demoTransactionMark, demoTransactions } from './ledger'
+import { demoAccountsInclude, demoCategory, demoCalendar, demoCounterparts, demoMarks, demoShop, demoStats, demoTransactionMark, demoTransactions } from './ledger'
 import { demoCommitted, demoExpected, demoRecurring } from './recurring'
 
 /**
@@ -35,9 +35,11 @@ export const fixtures: { [P in GetPath]: Fixture<GetResponse<P>> } = {
     { id: 11, code: 'SHOPPING', name: 'Shopping', kind: 'SPEND' },
     { id: 12, code: 'TRAVEL', name: 'Travel', kind: 'SPEND' },
     { id: 13, code: 'EDUCATION', name: 'Education', kind: 'SPEND' },
+    { id: 20, code: 'DONATIONS', name: 'Donations', kind: 'SPEND' },
     { id: 14, code: 'FEES', name: 'Fees & interest', kind: 'SPEND' },
     { id: 19, code: 'INSURANCE', name: 'Insurance', kind: 'SPEND' },
     { id: 15, code: 'INCOME', name: 'Income', kind: 'INCOME' },
+    { id: 21, code: 'SAVINGS', name: 'Savings', kind: 'TRANSFER' },
     { id: 16, code: 'TRANSFER', name: 'Transfer', kind: 'TRANSFER' },
     { id: 17, code: 'CASH', name: 'Cash withdrawal', kind: 'SPEND' },
     { id: 18, code: 'OTHER', name: 'Other', kind: 'SPEND' },
@@ -82,9 +84,12 @@ export const fixtures: { [P in GetPath]: Fixture<GetResponse<P>> } = {
     categoryCode: 'SUBSCRIPTIONS',
     categorySource: 'KEYWORD',
   },
+  // After /explain: the first match answers.
+  '/api/merchants/{id}': demoShop,
   '/api/transactions': demoTransactions,
   '/api/transactions/{id}/mark': demoTransactionMark,
   '/api/marks': demoMarks,
+  '/api/counterparts': demoCounterparts,
   '/api/calendar': demoCalendar,
   '/api/calendar/expected': (url) => demoExpected(demoAccountsInclude(url, 1)),
   '/api/calendar/stats': demoStats,
@@ -180,8 +185,8 @@ function noData(month: string): MonthSummary {
   return {
     month, currency: 'RON', spentMinor: 0, baselineMonths: 0, incomeMinor: 0, netMinor: 0, accuracyPct: 0,
     categorizedPct: 0, uncategorizedMinor: 0, uncategorizedCount: 0, categories: [],
-    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0 }, committed: { monthlyMinor: 0, count: 0, incomeMonthlyMinor: 0, incomeCount: 0 }, availableMonths: [],
-    months: 1, periodFrom: month, monthsWithData: 0, reviewedPct: 0, currencies: [],
+    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0, categories: [] }, committed: { monthlyMinor: 0, count: 0, incomeMonthlyMinor: 0, incomeCount: 0 }, availableMonths: [],
+    months: 1, periodFrom: month, monthsWithData: 0, reviewedPct: 0, currencies: [], saved: demoSaved([], 0),
   }
 }
 
@@ -205,7 +210,7 @@ function groceriesOnly(month: string, spentMinor: number, baseline: number[]): M
     categories: [
       { categoryId: 1, code: 'GROCERIES', name: 'Groceries', spentMinor, sharePct: 100, usualMinor: average ?? 0, deltaPct: delta, transactionCount: 1 },
     ],
-    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0 },
+    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0, categories: [] },
     committed: demoCommitted(month, spentMinor),
     availableMonths: MONTHS,
     months: 1,
@@ -213,6 +218,7 @@ function groceriesOnly(month: string, spentMinor: number, baseline: number[]): M
     monthsWithData: 1,
     reviewedPct: 0, // keyword categories only
     currencies: ['RON'],
+    saved: demoSaved([month], 0),
   }
 }
 
@@ -241,7 +247,16 @@ const demoMonths: Record<string, MonthSummary> = {
       { categoryId: 11, code: 'SHOPPING', name: 'Shopping', spentMinor: 12000, sharePct: 9, usualMinor: 0, transactionCount: 1 },
       { categoryId: 2, code: 'RESTAURANTS', name: 'Restaurants & cafés', spentMinor: 10000, sharePct: 8, usualMinor: 0, transactionCount: 1 },
     ],
-    rest: { spentMinor: 16999, sharePct: 13, categoryCount: 3 },
+    rest: {
+      spentMinor: 16999,
+      sharePct: 13,
+      categoryCount: 3,
+      categories: [
+        { categoryId: 3, code: 'TRANSPORT', name: 'Transport', spentMinor: 8000, sharePct: 6, usualMinor: 0, transactionCount: 1 },
+        { categoryId: 10, code: 'SUBSCRIPTIONS', name: 'Subscriptions & software', spentMinor: 4999, sharePct: 4, usualMinor: 0, transactionCount: 1 },
+        { name: 'Uncategorized', spentMinor: 4000, sharePct: 3, usualMinor: 0, transactionCount: 1 },
+      ],
+    },
     committed: demoCommitted('2026-03', 130000),
     availableMonths: ['2025-12', '2026-01', '2026-02', '2026-03'],
     months: 1,
@@ -249,11 +264,17 @@ const demoMonths: Record<string, MonthSummary> = {
     monthsWithData: 1,
     reviewedPct: 20, // Netflix and Enel, confirmed subscriptions: 260 of 1,300
     currencies: ['RON'],
+    saved: demoSaved(['2025-12', '2026-01', '2026-02', '2026-03'], 100000),
     insight: {
       categoryId: 1, code: 'GROCERIES', name: 'Groceries', deltaPct: -59, differenceMinor: -65000, perMonthMinor: 45000,
       usualMinor: 110000, transactionCount: 3,
     },
   },
+}
+
+/** The demo's one move to savings is March's 1,000 (ledger.ts). */
+function demoSaved(months: string[], putMinor: number): MonthSummary['saved'] {
+  return { putMinor, takenMinor: 0, netMinor: putMinor, onlySavings: false, months: months.map((m) => ({ month: m, netMinor: m === '2026-03' ? 100000 : 0 })) }
 }
 
 /** March's charges of the confirmed demo subscriptions (Netflix 49.99, Enel 210.01): the demo's reviewed spending. */
@@ -309,7 +330,7 @@ function lastThreeMonths(month: string): MonthSummary {
     uncategorizedMinor: total(window, (s) => s.uncategorizedMinor),
     uncategorizedCount: total(window, (s) => s.uncategorizedCount),
     categories,
-    rest: { spentMinor: rest, sharePct: spent ? Math.round((rest * 100) / spent) : 0, categoryCount: last.rest.categoryCount },
+    rest: { spentMinor: rest, sharePct: spent ? Math.round((rest * 100) / spent) : 0, categoryCount: last.rest.categoryCount, categories: last.rest.categories },
     committed: demoCommitted(month, perMonth),
     months: 3,
     periodFrom: shiftMonth(month, -2),

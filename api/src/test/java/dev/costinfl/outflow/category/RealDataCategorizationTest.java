@@ -45,7 +45,7 @@ class RealDataCategorizationTest {
                 SELECT 100.0 * coalesce(sum(-t.amount_minor) FILTER (WHERE t.category_id IS NOT NULL), 0) / sum(-t.amount_minor)
                 FROM transaction t JOIN merchant m ON m.id = t.merchant_id LEFT JOIN category c ON c.id = t.category_id
                 WHERE t.amount_minor < 0 AND coalesce(c.kind, 'SPEND') <> 'TRANSFER' AND t.transfer_state IS NULL
-                  AND (NOT ? OR m.key !~ '^PERSON_')""", Double.class, merchantsOnly);
+                  AND (NOT ? OR (m.key !~ '^PERSON_' AND m.counterpart_id IS NULL)) -- nor the holder's own accounts (CP9.2)""", Double.class, merchantsOnly);
     }
 
     @Test

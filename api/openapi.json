@@ -332,6 +332,82 @@
         },
         "type" : "object"
       },
+      "CounterpartAnswer" : {
+        "properties" : {
+          "accountId" : {
+            "description" : "It is this uploaded account (instead of belongs)",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "belongs" : {
+            "description" : "Whose it is; absent = not said",
+            "enum" : [ "OTHER", "CURRENT", "SAVINGS" ],
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "What to call it, up to 60 characters; absent = no name",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CounterpartView" : {
+        "properties" : {
+          "accountId" : {
+            "description" : "One of the user's uploaded accounts",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "belongs" : {
+            "description" : "The user's answer: somebody else's, or their own but not uploaded; absent = not said",
+            "enum" : [ "OTHER", "CURRENT", "SAVINGS" ],
+            "type" : "string"
+          },
+          "holder" : {
+            "description" : "The name the bank prints with it",
+            "type" : "string"
+          },
+          "ibanMasked" : {
+            "example" : "RO71 •••• 3625",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "label" : {
+            "description" : "Bank and last four digits",
+            "example" : "BCR ···3625",
+            "type" : "string"
+          },
+          "lastDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "learned" : {
+            "description" : "accountId was learned from the transfers, not said by the user",
+            "type" : "boolean"
+          },
+          "maybeMine" : {
+            "description" : "Under the user's own name and not answered yet: ask whose it is",
+            "type" : "boolean"
+          },
+          "name" : {
+            "description" : "What the user calls it",
+            "type" : "string"
+          },
+          "roundUp" : {
+            "description" : "Where ING puts the Round Up change: the user's own",
+            "type" : "boolean"
+          },
+          "transactions" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "ibanMasked", "id", "label", "lastDate", "learned", "maybeMine", "roundUp", "transactions" ],
+        "type" : "object"
+      },
       "Coverage" : {
         "properties" : {
           "accountId" : {
@@ -397,11 +473,16 @@
             "type" : "string"
           },
           "subscriptionId" : {
+            "description" : "The confirmed payment; absent for a transfer",
             "format" : "int64",
             "type" : "integer"
+          },
+          "transfer" : {
+            "description" : "A regular move between the user's own accounts: neither spending nor income",
+            "type" : "boolean"
           }
         },
-        "required" : [ "amountKind", "amountMinor", "date", "name", "subscriptionId" ],
+        "required" : [ "amountKind", "amountMinor", "date", "name", "transfer" ],
         "type" : "object"
       },
       "ExpenseSplit" : {
@@ -1373,6 +1454,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "saved" : {
+            "$ref" : "#/components/schemas/Saved",
+            "description" : "Money put aside and taken back; neither is spending"
+          },
           "spentMinor" : {
             "format" : "int64",
             "type" : "integer"
@@ -1387,7 +1472,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "accuracyPct", "availableMonths", "baselineMonths", "categories", "categorizedPct", "committed", "currencies", "currency", "incomeMinor", "month", "months", "monthsWithData", "netMinor", "periodFrom", "rest", "reviewedPct", "spentMinor", "uncategorizedCount", "uncategorizedMinor" ],
+        "required" : [ "accuracyPct", "availableMonths", "baselineMonths", "categories", "categorizedPct", "committed", "currencies", "currency", "incomeMinor", "month", "months", "monthsWithData", "netMinor", "periodFrom", "rest", "reviewedPct", "saved", "spentMinor", "uncategorizedCount", "uncategorizedMinor" ],
         "type" : "object"
       },
       "NewAccount" : {
@@ -1422,6 +1507,15 @@
           }
         },
         "required" : [ "matchType", "merchantKey", "pattern" ],
+        "type" : "object"
+      },
+      "NewShopName" : {
+        "properties" : {
+          "name" : {
+            "description" : "At most 60 characters; absent = the statement's name again",
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "ParserCandidate" : {
@@ -1532,6 +1626,13 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "rest" : {
+            "description" : "Those categories, largest first",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodCategory"
+            },
+            "type" : "array"
+          },
           "restCount" : {
             "format" : "int32",
             "type" : "integer"
@@ -1571,7 +1672,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "categories", "currency", "from", "incomeMinor", "leftMinor", "marks", "recurringMinor", "restCount", "restMinor", "spentMinor", "to", "transfersInMinor", "transfersOutMinor", "unidentifiedInMinor", "variableMinor" ],
+        "required" : [ "categories", "currency", "from", "incomeMinor", "leftMinor", "marks", "recurringMinor", "rest", "restCount", "restMinor", "spentMinor", "to", "transfersInMinor", "transfersOutMinor", "unidentifiedInMinor", "variableMinor" ],
         "type" : "object"
       },
       "RecurringAmount" : {
@@ -1722,6 +1823,13 @@
       },
       "Rest" : {
         "properties" : {
+          "categories" : {
+            "description" : "The categories not in the top, largest first",
+            "items" : {
+              "$ref" : "#/components/schemas/CategorySpend"
+            },
+            "type" : "array"
+          },
           "categoryCount" : {
             "format" : "int32",
             "type" : "integer"
@@ -1735,7 +1843,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "categoryCount", "sharePct", "spentMinor" ],
+        "required" : [ "categories", "categoryCount", "sharePct", "spentMinor" ],
         "type" : "object"
       },
       "ReviewCard" : {
@@ -1918,6 +2026,50 @@
         "required" : [ "affectedMinor", "currency", "key", "kind", "merchantId", "name" ],
         "type" : "object"
       },
+      "Saved" : {
+        "properties" : {
+          "months" : {
+            "description" : "The months up to this one, oldest first",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedMonth"
+            },
+            "type" : "array"
+          },
+          "netMinor" : {
+            "description" : "Put aside less taken back",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "onlySavings" : {
+            "description" : "Only savings accounts are selected: put aside is direction=IN in the list, else OUT",
+            "type" : "boolean"
+          },
+          "putMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "takenMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "months", "netMinor", "onlySavings", "putMinor", "takenMinor" ],
+        "type" : "object"
+      },
+      "SavedMonth" : {
+        "properties" : {
+          "month" : {
+            "example" : "2026-03",
+            "type" : "string"
+          },
+          "netMinor" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "month", "netMinor" ],
+        "type" : "object"
+      },
       "SetCategory" : {
         "properties" : {
           "applyToMerchant" : {
@@ -1964,6 +2116,32 @@
           }
         },
         "required" : [ "splitPersonId" ],
+        "type" : "object"
+      },
+      "Shop" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "renamable" : {
+            "description" : "False for one of the accounts, which are named by PUT /api/counterparts/{id}",
+            "type" : "boolean"
+          },
+          "search" : {
+            "description" : "What to look it up with on the web: the shop's name and city from a card purchase, nothing else; absent for people and accounts",
+            "example" : "Alex Decor Srl Bucuresti",
+            "type" : "string"
+          },
+          "statementName" : {
+            "description" : "The name read from the statement, when the user gave it another",
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "renamable" ],
         "type" : "object"
       },
       "Skip" : {
@@ -2419,6 +2597,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "accountName" : {
+            "description" : "The user's account it is in",
+            "type" : "string"
+          },
           "amountMinor" : {
             "description" : "Signed minor units; negative = money out",
             "format" : "int64",
@@ -2442,6 +2624,20 @@
             "description" : "USER, RULE, LEARNED, MCC, KEYWORD, SYSTEM; absent when uncategorized",
             "type" : "string"
           },
+          "counterpartId" : {
+            "description" : "The account on the other side, when the statement names one (GET /api/counterparts)",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "counterpartLabel" : {
+            "description" : "That account's bank and last four digits",
+            "example" : "BCR ···3625",
+            "type" : "string"
+          },
+          "counterpartName" : {
+            "description" : "What the user calls it",
+            "type" : "string"
+          },
           "currency" : {
             "example" : "RON",
             "type" : "string"
@@ -2456,6 +2652,10 @@
           },
           "markId" : {
             "description" : "The mark it shows (GET /api/marks); absent when none",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "merchantId" : {
             "format" : "int64",
             "type" : "integer"
           },
@@ -2509,7 +2709,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "accountId", "amountMinor", "bookingDate", "currency", "description", "id", "merchantKey", "merchantName", "repaidMinor", "sharedMinor", "status" ],
+        "required" : [ "accountId", "accountName", "amountMinor", "bookingDate", "currency", "description", "id", "merchantId", "merchantKey", "merchantName", "repaidMinor", "sharedMinor", "status" ],
         "type" : "object"
       },
       "TransferAnswer" : {
@@ -2858,6 +3058,64 @@
           }
         },
         "tags" : [ "categories" ]
+      }
+    },
+    "/api/counterparts" : {
+      "get" : {
+        "operationId" : "counterparts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CounterpartView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "counterparts" ]
+      }
+    },
+    "/api/counterparts/{id}" : {
+      "put" : {
+        "operationId" : "answerCounterpart",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CounterpartAnswer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CounterpartView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "counterparts" ]
       }
     },
     "/api/fx-rates" : {
@@ -3425,6 +3683,33 @@
         "tags" : [ "merchants" ]
       }
     },
+    "/api/merchants/{id}" : {
+      "get" : {
+        "operationId" : "shop",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Shop"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "merchants" ]
+      }
+    },
     "/api/merchants/{id}/mark" : {
       "delete" : {
         "operationId" : "unmarkMerchant",
@@ -3443,6 +3728,43 @@
           }
         },
         "tags" : [ "marks" ]
+      }
+    },
+    "/api/merchants/{id}/name" : {
+      "put" : {
+        "operationId" : "rename",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewShopName"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Shop"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "merchants" ]
       }
     },
     "/api/review" : {
@@ -3864,7 +4186,7 @@
     },
     "/api/subscriptions/{id}" : {
       "patch" : {
-        "operationId" : "rename",
+        "operationId" : "rename_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4224,6 +4546,15 @@
           "description" : "true: only transfers between the user's own accounts",
           "in" : "query",
           "name" : "transfers",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "true: only money put aside or taken back (the savings figures on the home screen)",
+          "in" : "query",
+          "name" : "savings",
           "required" : false,
           "schema" : {
             "default" : false,

@@ -51,7 +51,28 @@ public record MonthSummary(
         int reviewedPct,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                 description = "Currencies with money in the selected accounts, most used first; more than one = a switch")
-        List<String> currencies) {
+        List<String> currencies,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Money put aside and taken back; neither is spending")
+        Saved saved) {
+
+    /**
+     * Money moved to and from savings in the period (CP9.3).
+     *
+     * @param onlySavings the selected accounts are savings accounts: put aside is money in there, else money out
+     */
+    public record Saved(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long putMinor,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long takenMinor,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Put aside less taken back") long netMinor,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "Only savings accounts are selected: put aside is direction=IN in the list, else OUT")
+            boolean onlySavings,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The months up to this one, oldest first")
+            List<SavedMonth> months) {}
+
+    public record SavedMonth(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "2026-03") String month,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long netMinor) {}
 
     /**
      * "Restaurants are up 40% vs. your usual — 9 visits this month": a category whose per-month spending differs from
@@ -103,5 +124,7 @@ public record MonthSummary(
     public record Rest(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long spentMinor,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int sharePct,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int categoryCount) {}
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int categoryCount,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The categories not in the top, largest first")
+            List<CategorySpend> categories) {}
 }

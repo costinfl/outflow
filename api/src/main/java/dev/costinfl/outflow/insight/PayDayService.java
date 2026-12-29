@@ -23,11 +23,17 @@ public class PayDayService {
         return jdbc.queryForList("SELECT day FROM pay_day WHERE household_id = ? ORDER BY day", Integer.class, HOUSEHOLD);
     }
 
-    /** Where confirmed monthly income is due, whatever accounts or currency are being looked at. */
+    /**
+     * Where confirmed monthly income is due, whatever accounts or currency are being looked at. Income far below the
+     * largest (interest, a refund every month) is nobody's pay day.
+     */
     public List<Integer> suggested() {
         return jdbc.queryForList("""
                 SELECT DISTINCT anchor_day FROM subscription
                 WHERE household_id = ? AND direction = 'IN' AND state = 'CONFIRMED' AND cadence = 'MONTHLY'
+                  AND expected_amount_minor * 10 >= (SELECT max(b.expected_amount_minor) FROM subscription b
+                      WHERE b.household_id = subscription.household_id AND b.currency = subscription.currency
+                        AND b.direction = 'IN' AND b.state = 'CONFIRMED' AND b.cadence = 'MONTHLY')
                   AND anchor_day IS NOT NULL AND anchor_day NOT IN (SELECT day FROM pay_day WHERE household_id = ?)
                 ORDER BY anchor_day""", Integer.class, HOUSEHOLD, HOUSEHOLD);
     }

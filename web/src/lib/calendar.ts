@@ -93,20 +93,27 @@ export function payPeriod(date: string, payDays: readonly number[]): Days {
   return { from, to: addDays(next, -1) }
 }
 
-type Expected = { date: string; amountMinor: number }
+type Expected = { date: string; amountMinor: number; transfer?: boolean }
 
-/** What is still expected in some days: never part of a figure, only shown next to them. */
-export function expectedIn<T extends Expected>(expected: readonly T[], { from, to }: Days): { items: T[]; outMinor: number; inMinor: number } {
+/**
+ * What is still expected in some days: never part of a figure, only shown next to them. Moves between the user's own
+ * accounts are neither money in nor out: they have a sum of their own.
+ */
+export function expectedIn<T extends Expected>(
+  expected: readonly T[],
+  { from, to }: Days,
+): { items: T[]; outMinor: number; inMinor: number; movedMinor: number } {
   const items = expected.filter((e) => e.date >= from && e.date <= to)
-  const sum = (sign: number) => items.reduce((total, e) => total + Math.max(0, sign * e.amountMinor), 0)
-  return { items, outMinor: sum(-1), inMinor: sum(1) }
+  const sum = (sign: number) => items.reduce((total, e) => total + (e.transfer ? 0 : Math.max(0, sign * e.amountMinor)), 0)
+  const movedMinor = items.reduce((total, e) => total + (e.transfer ? Math.abs(e.amountMinor) : 0), 0)
+  return { items, outMinor: sum(-1), inMinor: sum(1), movedMinor }
 }
 
 /**
- * The days the calendar shows: those with transactions, and when something is expected soon, on to the end of the pay
- * period after the last transaction's.
+ * The days the calendar shows: from the first transaction to the end of the month after the last one's, rounded up to a
+ * whole pay period. The same reach with any pay days and any accounts, so upcoming payments never drop out of view.
  */
-export function shownDays(data: Days, expected: readonly Expected[], payDays: readonly number[]): Days {
-  const next = payPeriod(addDays(payPeriod(data.to, payDays).to, 1), payDays).to
-  return expectedIn(expected, { from: data.from, to: next }).items.length > 0 ? { from: data.from, to: next } : data
+export function shownDays(data: Days, payDays: readonly number[]): Days {
+  const next = addMonths(data.to.slice(0, 7), 1)
+  return { from: data.from, to: payPeriod(`${next}-${daysInMonth(next)}`, payDays).to }
 }

@@ -10,6 +10,7 @@ import dev.costinfl.outflow.recurring.RecurringService;
 import dev.costinfl.outflow.txn.Currencies;
 import dev.costinfl.outflow.txn.DateRange;
 import dev.costinfl.outflow.txn.Period;
+import dev.costinfl.outflow.txn.SavingsScope;
 import dev.costinfl.outflow.txn.Scope;
 import dev.costinfl.outflow.txn.Slice;
 import java.math.BigDecimal;
@@ -39,8 +40,10 @@ public class InsightService {
 
     private final RecurringService recurring;
     private final Currencies currencies;
+    private final SavingsScope savings;
 
-    public InsightService(JdbcTemplate jdbc, RecurringService recurring, Currencies currencies) {
+    public InsightService(JdbcTemplate jdbc, RecurringService recurring, Currencies currencies, SavingsScope savings) {
+        this.savings = savings;
         this.recurring = recurring;
         this.currencies = currencies;
         this.jdbc = jdbc;
@@ -177,7 +180,7 @@ public class InsightService {
                 ratioPct(new BigDecimal(trust.get("categorized").toString()), total),
                 uncategorized.map(CategorySpend::spentMinor).orElse(0L),
                 uncategorized.map(CategorySpend::transactionCount).orElse(0),
-                top, new Rest(restSpent, pct(restSpent, spent), restRows.size()),
+                top, new Rest(restSpent, pct(restSpent, spent), restRows.size(), restRows),
                 new Committed(committed.monthlyMinor(), committed.countedCount(),
                         spentPerMonth == 0 ? null : pct(committed.monthlyMinor(), spentPerMonth),
                         committed.incomeMonthlyMinor(), (int) committed.groups().stream()
@@ -187,7 +190,7 @@ public class InsightService {
                 months, period.first().toString(), withData,
                 insight(ranked, perMonthDivisor, currency).orElse(null),
                 ratioPct(new BigDecimal(trust.get("reviewed").toString()), total),
-                currencies.inUse(slice.accounts()));
+                currencies.inUse(slice.accounts()), saved(period, slice, available));
     }
 
     /**
@@ -211,6 +214,20 @@ public class InsightService {
 
     static final int INSIGHT_PCT = 25;
     static final int INSIGHT_UNITS = 100;
+
+    static final int SAVED_MONTHS = 6;
+
+    private MonthSummary.Saved saved(Period period, Slice slice, List<YearMonth> available) {
+        boolean only = savings.onlySavings(slice);
+        String of = savings.predicate(only);
+        // Seen from the savings account, what is put aside comes in.
+        String put = only ? Scope.MINE : "-" + Scope.MINE;
+        long in = sum(of + " AND " + (only ? Scope.IN : Scope.OUT), period.range(), slice, put);
+        long back = -sum(of + " AND " + (only ? Scope.OUT : Scope.IN), period.range(), slice, put);
+        var months = available.stream().filter(m -> !m.isAfter(period.last()) && m.isAfter(period.last().minusMonths(SAVED_MONTHS)))
+                .map(m -> new MonthSummary.SavedMonth(m.toString(), sum(of, Period.month(m).range(), slice, put))).toList();
+        return new MonthSummary.Saved(in, back, in - back, only, months);
+    }
 
     /** First to last day with a transaction; empty when there is none. */
     public Optional<DateRange> reach(Slice slice) {
@@ -237,7 +254,7 @@ public class InsightService {
                 sum(Scope.OWN_TRANSFER + " AND " + Scope.OUT, range, slice, "-" + Scope.MINE),
                 sum(Scope.OWN_TRANSFER + " AND " + Scope.IN, range, slice, Scope.MINE),
                 ranked.stream().limit(TOP).toList(),
-                rest.stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum(), rest.size(),
+                rest.stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum(), rest.size(), rest,
                 marks(range, slice));
     }
 

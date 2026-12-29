@@ -61,10 +61,14 @@ public class AlertService {
     /** Runs the checks for every confirmed (and system-ended) subscription. Returns how many charges it linked. */
     @Transactional
     public int check(LocalDate today) {
+        // Questions about what turned out to be a move between the user's own accounts are withdrawn.
+        jdbc.update("DELETE FROM subscription_alert a USING subscription s WHERE s.id = a.subscription_id AND a.resolution IS NULL AND "
+                + SubscriptionService.OWN_TRANSFER);
         List<Sub> subs = jdbc.query("""
                 SELECT id, account_id, merchant_id, currency, cadence, anchor_day, anchor_month, expected_amount_minor,
                        tolerance_minor, last_seen, next_expected_date, confirmed_through, state, direction
-                FROM subscription WHERE state = 'CONFIRMED' OR (state = 'ENDED' AND ended_by = 'SYSTEM')""",
+                FROM subscription s WHERE (state = 'CONFIRMED' OR (state = 'ENDED' AND ended_by = 'SYSTEM')) AND NOT """
+                + SubscriptionService.OWN_TRANSFER,
                 (rs, i) -> new Sub(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4),
                         Cadence.valueOf(rs.getString(5)), rs.getObject(6, Integer.class), rs.getObject(7, Integer.class),
                         rs.getLong(8), rs.getLong(9), rs.getObject(10, LocalDate.class), rs.getObject(11, LocalDate.class),

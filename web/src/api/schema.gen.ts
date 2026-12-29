@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["counterparts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counterparts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["answerCounterpart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fx-rates": {
         parameters: {
             query?: never;
@@ -356,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/merchants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/merchants/{id}/mark": {
         parameters: {
             query?: never;
@@ -367,6 +415,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["unmarkMerchant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merchants/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["rename"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -625,7 +689,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["rename"];
+        patch: operations["rename_1"];
         trace?: never;
     };
     "/api/subscriptions/{id}/confirm": {
@@ -981,6 +1045,55 @@ export interface components {
             expectedAmountMinor?: number;
             name?: string;
         };
+        CounterpartAnswer: {
+            /**
+             * Format: int64
+             * @description It is this uploaded account (instead of belongs)
+             */
+            accountId?: number;
+            /**
+             * @description Whose it is; absent = not said
+             * @enum {string}
+             */
+            belongs?: "OTHER" | "CURRENT" | "SAVINGS";
+            /** @description What to call it, up to 60 characters; absent = no name */
+            name?: string;
+        };
+        CounterpartView: {
+            /**
+             * Format: int64
+             * @description One of the user's uploaded accounts
+             */
+            accountId?: number;
+            /**
+             * @description The user's answer: somebody else's, or their own but not uploaded; absent = not said
+             * @enum {string}
+             */
+            belongs?: "OTHER" | "CURRENT" | "SAVINGS";
+            /** @description The name the bank prints with it */
+            holder?: string;
+            /** @example RO71 •••• 3625 */
+            ibanMasked: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Bank and last four digits
+             * @example BCR ···3625
+             */
+            label: string;
+            /** Format: date */
+            lastDate: string;
+            /** @description accountId was learned from the transfers, not said by the user */
+            learned: boolean;
+            /** @description Under the user's own name and not answered yet: ask whose it is */
+            maybeMine: boolean;
+            /** @description What the user calls it */
+            name?: string;
+            /** @description Where ING puts the Round Up change: the user's own */
+            roundUp: boolean;
+            /** Format: int32 */
+            transactions: number;
+        };
         Coverage: {
             /** Format: int64 */
             accountId: number;
@@ -1020,8 +1133,13 @@ export interface components {
              */
             date: string;
             name: string;
-            /** Format: int64 */
-            subscriptionId: number;
+            /**
+             * Format: int64
+             * @description The confirmed payment; absent for a transfer
+             */
+            subscriptionId?: number;
+            /** @description A regular move between the user's own accounts: neither spending nor income */
+            transfer: boolean;
         };
         ExpenseSplit: {
             /**
@@ -1547,6 +1665,8 @@ export interface components {
              * @description DESIGN's accuracy: share of the period's spending categorized and reviewed (Scope.REVIEWED)
              */
             reviewedPct: number;
+            /** @description Money put aside and taken back; neither is spending */
+            saved: components["schemas"]["Saved"];
             /** Format: int64 */
             spentMinor: number;
             /** Format: int32 */
@@ -1570,6 +1690,10 @@ export interface components {
             merchantKey: string;
             /** @description Matched against the merchant key */
             pattern: string;
+        };
+        NewShopName: {
+            /** @description At most 60 characters; absent = the statement's name again */
+            name?: string;
         };
         ParserCandidate: {
             name: string;
@@ -1624,6 +1748,8 @@ export interface components {
              * @description Spent on confirmed or ended recurring payments
              */
             recurringMinor: number;
+            /** @description Those categories, largest first */
+            rest: components["schemas"]["PeriodCategory"][];
             /** Format: int32 */
             restCount: number;
             /**
@@ -1738,6 +1864,8 @@ export interface components {
             transactionId: number;
         };
         Rest: {
+            /** @description The categories not in the top, largest first */
+            categories: components["schemas"]["CategorySpend"][];
             /** Format: int32 */
             categoryCount: number;
             /** Format: int32 */
@@ -1886,6 +2014,27 @@ export interface components {
             /** @description Transfer tie: the transaction and the transfers it could be */
             transferTie?: components["schemas"]["TransferTie"];
         };
+        Saved: {
+            /** @description The months up to this one, oldest first */
+            months: components["schemas"]["SavedMonth"][];
+            /**
+             * Format: int64
+             * @description Put aside less taken back
+             */
+            netMinor: number;
+            /** @description Only savings accounts are selected: put aside is direction=IN in the list, else OUT */
+            onlySavings: boolean;
+            /** Format: int64 */
+            putMinor: number;
+            /** Format: int64 */
+            takenMinor: number;
+        };
+        SavedMonth: {
+            /** @example 2026-03 */
+            month: string;
+            /** Format: int64 */
+            netMinor: number;
+        };
         SetCategory: {
             /** @description Answer to 'apply to this merchant from now on?': creates a rule for the merchant */
             applyToMerchant?: boolean;
@@ -1914,6 +2063,20 @@ export interface components {
              * @description The money in that paid it; absent = paid outside the bank (cash, another account)
              */
             transactionId?: number;
+        };
+        Shop: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description False for one of the accounts, which are named by PUT /api/counterparts/{id} */
+            renamable: boolean;
+            /**
+             * @description What to look it up with on the web: the shop's name and city from a card purchase, nothing else; absent for people and accounts
+             * @example Alex Decor Srl Bucuresti
+             */
+            search?: string;
+            /** @description The name read from the statement, when the user gave it another */
+            statementName?: string;
         };
         Skip: {
             key: string;
@@ -2160,6 +2323,8 @@ export interface components {
         TransactionView: {
             /** Format: int64 */
             accountId: number;
+            /** @description The user's account it is in */
+            accountName: string;
             /**
              * Format: int64
              * @description Signed minor units; negative = money out
@@ -2173,6 +2338,18 @@ export interface components {
             categoryId?: number;
             /** @description USER, RULE, LEARNED, MCC, KEYWORD, SYSTEM; absent when uncategorized */
             categorySource?: string;
+            /**
+             * Format: int64
+             * @description The account on the other side, when the statement names one (GET /api/counterparts)
+             */
+            counterpartId?: number;
+            /**
+             * @description That account's bank and last four digits
+             * @example BCR ···3625
+             */
+            counterpartLabel?: string;
+            /** @description What the user calls it */
+            counterpartName?: string;
             /** @example RON */
             currency: string;
             /** @description Bank text with IBANs masked */
@@ -2184,6 +2361,8 @@ export interface components {
              * @description The mark it shows (GET /api/marks); absent when none
              */
             markId?: number;
+            /** Format: int64 */
+            merchantId: number;
             merchantKey: string;
             merchantName: string;
             /**
@@ -2455,6 +2634,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"][];
+                };
+            };
+        };
+    };
+    counterparts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartView"][];
+                };
+            };
+        };
+    };
+    answerCounterpart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterpartAnswer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartView"];
                 };
             };
         };
@@ -2900,6 +3125,28 @@ export interface operations {
             };
         };
     };
+    shop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shop"];
+                };
+            };
+        };
+    };
     unmarkMerchant: {
         parameters: {
             query?: never;
@@ -2917,6 +3164,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewShopName"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shop"];
+                };
             };
         };
     };
@@ -3283,7 +3556,7 @@ export interface operations {
             };
         };
     };
-    rename: {
+    rename_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3484,6 +3757,8 @@ export interface operations {
                 subscription?: number;
                 /** @description true: only transfers between the user's own accounts */
                 transfers?: boolean;
+                /** @description true: only money put aside or taken back (the savings figures on the home screen) */
+                savings?: boolean;
                 /** @description Only money out, or only money in */
                 direction?: "OUT" | "IN";
                 /** @description Only transactions showing this mark */

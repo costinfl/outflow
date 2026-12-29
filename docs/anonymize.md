@@ -39,6 +39,7 @@ the command-line tool for the same seed and names, so both can be mixed across e
 | Card numbers (Luhn-valid) and the 4 digits next to masks / "card" | fake digits |
 | Account holder, names from `--names`, people in Beneficiar / Ordonator / Plătitor fields, and the bank officers who sign each page (ING: the line above "Şef Serviciu …") | `PERSON_1`, `PERSON_2`, … |
 | Free-text memos people type (Detalii / Details / Mesaj / Message / Explicatii), whole value; the bank's own "Suma tranzactiei: 5.95 RON" is kept | `NOTE_1`, `NOTE_2`, … (same text → same note) |
+| The block or street of an owners' association in those fields ("Asociatia" + a code, or "… de proprietari …"); charities are kept | `Asociatia BLOCK_1`, … |
 | Lines where such a note wraps (no `Key:` label, ING) | blanked |
 | CNP (valid checksum) | 13 fake digits |
 | Emails, Romanian mobile numbers | `person1@example.invalid`, `0700…` |
@@ -49,8 +50,13 @@ Kept exactly: amounts, dates, merchant text, encoding, delimiter, quoting, pream
 `SamplesGuardTest` fails the build if anything in `samples/` still holds a real-looking IBAN (anything but `ANON`
 fakes and the documented example), a valid CNP, a real email or a card number.
 
-A value of a Beneficiar / Ordonator / Plătitor field counts as a person when it has 2–5 words, no digits and no
-organisation marker (SRL, SA, BANK, ASIGURARI, CLINICA, …). Everything kept as an organisation is listed in the
+A value of a Beneficiar / Ordonator / Plătitor field counts as a person when it has 1–5 words and no organisation marker
+(SRL, SA, BANK, ASIGURARI, CLINICA, …). Words with digits after or between them ("Ana Pop B2-A9", an apartment) are
+replaced with the name; "/reference" after it is not part of it. A single word is a person too ("Ana") unless it is one of
+the well-known brands listed in the tool (Revolut, eMAG, Digi, …): another shop paid by transfer under a one-word name
+becomes a `PERSON_n`, on purpose. A one-word name found this way is replaced everywhere except inside shop names
+("Tranzactie la: FARMACIA ANA"). A file anonymized before can be run again: new people and notes are numbered after
+the ones already in it. Everything kept as an organisation is listed in the
 report: check that list for people and add any to the names list. The same test applies to the cells of a signature
 block (the line right above an officer's title, "Şef Serviciu …").
 

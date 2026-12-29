@@ -5,6 +5,7 @@ import type { Category, Inbox, RecurringOverview, ReviewCard } from '../api/type
 import { cadenceWord, decimalToMinor, formatDay, formatMoney, formatSince, minorToDecimal } from '../lib/format'
 import { START, answered, back, canGoBack, currentKey, orderCategories, skip, type QueueState } from '../lib/reviewQueue'
 import { card as cardClass, primary, quiet, secondary } from '../lib/ui'
+import { ShopTools } from '../transactions/ShopTools'
 import { CategoryButtons, isTyping } from './CategoryButtons'
 import { useApi } from '../lib/useApi'
 
@@ -106,10 +107,16 @@ export function ReviewPage() {
 
   const render = (card: ReviewCard, focus: boolean) => {
     const answer = answerFor(card.key)
+    const who = (
+      <div className="mt-1">
+        <ShopTools merchantId={card.merchantId} onRenamed={() => setVersion((v) => v + 1)} />
+      </div>
+    )
     const skipIt = () => (focus ? later(card) : void hide(card))
     return card.kind === 'SUBSCRIPTION' ? (
       <SubscriptionCard
         key={card.key}
+        who={who}
         card={card}
         answer={answer}
         skip={skipIt}
@@ -122,13 +129,13 @@ export function ReviewPage() {
     ) : card.kind === 'TRANSFER_TIE' ? (
       <TransferTieCard key={card.key} card={card} answer={answer} skip={skipIt} />
     ) : card.kind === 'CONFIRM_CATEGORY' ? (
-      <ConfirmCategoryCard key={card.key} card={card} categories={categoryList} usage={inbox.categoryOrder} answer={answer} skip={skipIt} hotkeys={focus} />
+      <ConfirmCategoryCard key={card.key} who={who} card={card} categories={categoryList} usage={inbox.categoryOrder} answer={answer} skip={skipIt} hotkeys={focus} />
     ) : card.kind === 'UPCOMING_CHARGE' ? (
       <ReminderCard key={card.key} card={card} answer={answer} skip={skipIt} />
     ) : card.kind === 'PRICE_CHANGE' || card.kind === 'MISSED_CHARGE' ? (
       <AlertCard key={card.key} card={card} answer={answer} skip={skipIt} />
     ) : (
-      <MerchantCard key={card.key} card={card} categories={categoryList} usage={inbox.categoryOrder} answer={answer} skip={skipIt} hotkeys={focus} />
+      <MerchantCard key={card.key} who={who} card={card} categories={categoryList} usage={inbox.categoryOrder} answer={answer} skip={skipIt} hotkeys={focus} />
     )
   }
 
@@ -338,7 +345,7 @@ function Swipeable({ onRight, onLeft, children }: { onRight?: () => void; onLeft
   return (
     <li
       onPointerDown={(e) => {
-        if (e.pointerType !== 'mouse' && !(e.target as HTMLElement).closest('button, input, select, label')) start.current = e.clientX
+        if (e.pointerType !== 'mouse' && !(e.target as HTMLElement).closest('a, button, input, select, label')) start.current = e.clientX
       }}
       onPointerMove={(e) => start.current !== null && setDx(e.clientX - start.current)}
       onPointerUp={end}
@@ -357,11 +364,13 @@ function Swipeable({ onRight, onLeft, children }: { onRight?: () => void; onLeft
 type MergeTarget = { id: number; name: string; merchantId: number; income: boolean }
 
 function SubscriptionCard({
+  who,
   card,
   answer,
   skip,
   targets,
 }: {
+  who: ReactNode
   card: ReviewCard
   answer: Answer
   skip: () => void
@@ -394,6 +403,7 @@ function SubscriptionCard({
         {card.occurrences} {income ? 'payments received' : 'charges'}, {formatMoney(card.affectedMinor, card.currency)} so far
         {card.nextExpectedDate ? ` · next around ${formatDay(card.nextExpectedDate)}` : ''}
       </p>
+      {who}
       {editing ? (
         <>
           <EditForm card={card} onSave={confirm} onCancel={() => setEditing(false)} />
@@ -623,6 +633,7 @@ function AlertCard({ card, answer, skip }: { card: ReviewCard; answer: Answer; s
  * money sent), which is what makes its spending reviewed; "Change" picks another one.
  */
 function ConfirmCategoryCard({
+  who,
   card,
   categories,
   usage,
@@ -630,6 +641,7 @@ function ConfirmCategoryCard({
   skip,
   hotkeys = false,
 }: {
+  who: ReactNode
   card: ReviewCard
   categories: Category[]
   usage: number[]
@@ -651,7 +663,7 @@ function ConfirmCategoryCard({
     if (!hotkeys || changing) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
-      if (e.target instanceof HTMLButtonElement) return // Enter on a focused button presses that button
+      if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return // Enter on a focused button or link is for that
       e.preventDefault()
       right()
     }
@@ -669,6 +681,7 @@ function ConfirmCategoryCard({
       <p className="mt-1 text-lg text-ink">
         <span className="font-medium">{card.name}</span> → <span className="font-medium">{card.categoryName}</span>
       </p>
+      {who}
       <p className="mt-1 text-xs text-muted">
         {formatMoney(card.affectedMinor, card.currency)} in {count} {count === 1 ? 'payment' : 'payments'}, categorized by a
         keyword. Your answer applies to all of them, past and future.
@@ -836,6 +849,7 @@ type Direction = 'IN' | 'OUT'
  * a category answers a one-way card (CP7.2); a two-way card takes one tap per direction.
  */
 function MerchantCard({
+  who,
   card,
   categories,
   usage,
@@ -843,6 +857,7 @@ function MerchantCard({
   skip,
   hotkeys = false,
 }: {
+  who: ReactNode
   card: ReviewCard
   categories: Category[]
   usage: number[]
@@ -856,7 +871,7 @@ function MerchantCard({
   const hasReceived = (card.receivedCount ?? 0) > 0
   const both = hasSent && hasReceived
   const money = (minor: number | undefined) => formatMoney(minor ?? 0, card.currency)
-  const transfer = categories.find((c) => c.kind === 'TRANSFER')
+  const transfer = categories.find((c) => c.code === 'TRANSFER')
 
   const post = (categoryId: number, direction?: Direction) =>
     api.POST('/api/review/merchants/{merchantId}/category', {
@@ -906,7 +921,7 @@ function MerchantCard({
     if (!hotkeys || !suggested || both) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
-      if (e.target instanceof HTMLButtonElement) return // Enter on a focused button presses that button
+      if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return // Enter on a focused button or link is for that
       e.preventDefault()
       if (hasSent) pickSent(suggested)
       else pickReceived(suggested)
@@ -926,6 +941,7 @@ function MerchantCard({
         <span className="font-medium">{card.name}</span>
         {card.firstDate && <span className="text-sm text-ink-2"> · since {formatSince(card.firstDate)}</span>}
       </p>
+      {who}
       {suggested && !both && (card.suggestedBecause?.length ?? 0) > 0 && (
         <p className="mt-1 text-xs text-accent-ink">
           Like {card.suggestedBecause!.join(' and ')}, which you put in {suggested.name}.

@@ -58,10 +58,15 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
   },
 ]
 
+/** The monthly move to savings: expected like a payment, but not one. */
+const movesToSavings: GetResponse<'/api/calendar/expected'> = ['04', '05', '06'].map((month) => ({
+  name: 'Savings', date: `2026-${month}-12`, amountMinor: -100000, amountKind: 'FIXED', transfer: true,
+}))
+
 /** Each demo payment's due dates in the three months after the demo's last transaction, 13 March (ExpectedCharges). */
 export function demoExpected(includesMain: boolean): GetResponse<'/api/calendar/expected'> {
   if (!includesMain) return []
-  return SUBSCRIPTIONS.filter((s) => s.item.cadence === 'MONTHLY')
+  const payments: GetResponse<'/api/calendar/expected'> = SUBSCRIPTIONS.filter((s) => s.item.cadence === 'MONTHLY')
     .flatMap((s) =>
       ['04', '05', '06'].map((month) => ({
         subscriptionId: s.item.id,
@@ -69,9 +74,10 @@ export function demoExpected(includesMain: boolean): GetResponse<'/api/calendar/
         date: `2026-${month}-${s.item.nextExpectedDate!.slice(8)}`,
         amountMinor: s.group === 'INCOME' ? s.item.expectedAmountMinor : -s.item.expectedAmountMinor,
         amountKind: s.item.amountKind,
+        transfer: false,
       })),
     )
-    .sort((a, b) => a.date.localeCompare(b.date))
+  return [...payments, ...movesToSavings].sort((a, b) => a.date.localeCompare(b.date))
 }
 
 /**

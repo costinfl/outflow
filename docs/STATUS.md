@@ -4,10 +4,106 @@ _Resume entrypoint. Updated at every checkpoint._
 
 | | |
 | --- | --- |
-| Milestone | M8 merged to `main` (PR #23); post-plan work on real data |
-| Last completed | **CP8.7** — suggestions judged by the statements |
-| Next | PR to `main` open, waiting for the user to merge; then "What is left" below (Revolut export and the savings export are awaited from the user) |
+| Milestone | **M9** — what using the app on the real accounts showed (December 2026 exports) |
+| Last completed | **CP9.5** — anonymizer: the names it missed |
+| Next | M9 is complete, its PR to `main` is open; Revolut and BCR when the user sends them |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
+
+## M9 — using it on the real accounts
+
+The user sent main and savings exports of 28 December 2026. **They are not in the repository and must not be:** the main
+one still holds a first name and a full name the anonymizer missed then (fixed in CP9.5; a new run is needed). Decided with the user:
+- Accounts are told apart by bank, last 4 digits and a name the user gives. Full IBANs stay out (the rule holds).
+- A "Search the web" link for shops, only when tapped: the shop's name and city, never amounts, dates or people.
+
+- CP9.1 quick fixes (done).
+- CP9.2 accounts: learn an account's own IBAN from its pairs, so transfers confirmed by IBAN need no question (43 savings
+  transfers unpaired, 20 of them asked; their equal amounts are interchangeable); show and name counterpart accounts;
+  the user's own name covers savings, Round Up, Revolut and BCR (the credit): one merchant per account instead (done).
+- CP9.3 savings view: put aside, taken back and the change on Home; regular transfers among the upcoming ones; confirmed
+  payments that are really moves to an own account no longer count as commitments (done).
+- CP9.4 shops: rename a shop; look one up (done).
+- CP9.5 anonymizer: one-word names, and names followed by codes, in Beneficiar / Ordonator (done).
+- Later, when the user sends them: Revolut and BCR.
+
+## CP9.5 — done
+
+593 backend tests green (1 new), 50 web; typecheck, build and demo build green. Tried on the December main export, outside the
+repository: none of the missed names or apartment codes is left, and both tools write the same bytes.
+
+- **Names in Beneficiar / Ordonator** (`tools/Anonymize.java` and `web/src/anonymize/anonymize.ts`, same rules): one word
+  ("Ana") unless a listed brand, an initial ("Ana F."), codes after or between the words (an apartment: replaced too), and
+  a "/reference" after the name. A one-word name is left alone inside shop names. Longest names are replaced first.
+- **Running it again** on an anonymized file numbers new people and notes after the ones there, so nobody shares a number.
+- **Tests:** a shared golden file (`ing-names`), and a check that today's rules find nobody new in the real sample.
+- **Known limits:** a shop paid by transfer under one word not in the brand list becomes a person; an owners'
+  association named without a digit, "proprietari" or "locatari" is kept as a charity would be (listed in the report).
+- **Owners' associations** become "Asociatia BLOCK_n"; the real sample's was replaced too (it named the user's building).
+
+## CP9.4 — done
+
+592 backend tests green (28 new), 47 web; typecheck, build and demo build green. Checked in Chromium on both December
+exports: 358 of 435 merchants can be looked up, every phrase read through; the app itself requests nothing off the machine.
+
+- **Names** (V27 `merchant.user_named`, `PUT /api/merchants/{id}/name`): the user's name replaces `display_name`, so every
+  screen has it; the key stays, so categories, recurrence and uploads do too. Undo gives the statement's name again. A
+  recurring payment called after the shop follows. When a rule change moves the shop to a new key, the name comes along,
+  unless that row also holds other shops. Accounts are named on the Accounts page instead (409).
+- **"Search the web"** (`normalize/ShopSearch`): a plain link to Google, opened by the user's tap, showing its exact words.
+  Only from a card purchase: the statement's shop name (never the user's own) and city; amounts, dates, cards and codes are
+  dropped. None for transfers, accounts, PayPal or Revolut. Known limit: a sole trader's shop can be called after them.
+- Both in an opened transaction and on the Review cards (`ShopTools`).
+
+## CP9.3 — done
+
+564 backend tests green (6 net new), 46 web; typecheck, build and demo build green. Checked in Chromium on both December
+exports: every "Saved" figure equals its list, for all accounts and for each one.
+
+- **Saved** (`MonthSummary.saved`, `txn/SavingsScope`): put aside, taken back, net, and the net of up to six months. Seen
+  from the current accounts (category Savings, so Round Up counts), or from the savings side when only savings accounts are
+  selected, so a pair never counts twice. The two views can differ: Round Up's account is not uploaded. Drill-through:
+  `savings=true` on the transaction list. Home shows it first for a savings account, and leaves out empty spending cards.
+- **Regular transfers among the upcoming ones** (`ExpectedCharges`, `transfer: true`): the ones the Recurring page lists as
+  active (`TransferStream.active`), except daily ones. The calendar keeps them out of expected in/out.
+- **Confirmed payments that are own transfers** (`SubscriptionService.OWN_TRANSFER`, judged by the latest charge): not
+  committed, not expected as payments, no reminders, no "missed" questions. The confirmation itself is kept.
+
+## CP9.2 — done
+
+558 backend tests green (10 new), 46 web (2 new); typecheck, build and demo build green. Checked in Chromium on both
+December exports: all 287 transfers between main and savings pair, none is asked about (244 and 20 questions before).
+
+- **`counterpart` (V26):** the account on the other side ("In contul", "Din contul"), read from the raw rows: HMAC, masked
+  IBAN and bank (from the IBAN's bank code, else the "Banca" field). Shown as "BCR ···3625"; the full IBAN never is.
+- **Learned accounts** (`TransferService.learn`): an ING export does not say its own IBAN, but the other statement does. An
+  IBAN whose transfers keep pairing with one uploaded account is that account's (3 pairs, 9 in 10 of its pairs, half of its
+  transactions in the common days). Recomputed from scratch each time; the user can say otherwise.
+- **Pairing:** where both sides name each other's account, equal amounts are matched in order, without a question. An IBAN
+  known to be somebody else's is never paired by amount alone.
+- **One merchant per own account** (`MerchantService.separateAccounts`): accounts under the holder's name, and any the user
+  named. The user's rules, marks, splits and rejections come along; confirmed payments follow their charges.
+- **The user's answer** (`PUT /api/counterparts/{id}`): a name, and whose it is. Own but not uploaded: transfers there are
+  PROVISIONAL (no `transfer_account_id`), neither spending nor income. Round Up's account is known to be the user's.
+- **Accounts page** and a "From … to …" line on every opened transaction, where the account can be named too.
+- **Real-sample tests:** the sample's largest "person" (Person_7) was the account holder; the tests keep the same totals,
+  split by account. Suggestions 53 → 57: 5,000 to savings twice a month, BCR and Revolut monthly, hidden before.
+
+## CP9.1 — done
+
+548 backend tests green (4 new), 44 web; typecheck, build and demo build green. Checked in Chromium on both new exports.
+
+- **Calendar:** always reaches the end of the month after the last transaction, rounded up to a pay period
+  (`shownDays`). Before, accepting pay days cut it short: with 10, 25 and 31 January went from 45 upcoming payments to 12;
+  a savings account had no January at all. Interest is no longer suggested as a pay day (below a tenth of the largest
+  monthly income).
+- **Categories (V25):** Donations (spending) and Savings (like Transfer: neither spending nor income). Own-account
+  transfers to or from a SAVINGS account, Round Up and deposits are Savings. This goes beyond DESIGN's seed list.
+- **Home:** the smaller categories open in place as "N more categories". The old "Other (N categories)" read like the
+  category Other and opened all spending. The calendar's panel does the same.
+- **Shop names:** `DRM …` is Dr. Max (Health), `NTP*shop` is the shop (NTP is Netopia, the card processor), Dante
+  International is eMAG. A category rule the user made for a merged branch gives way to the shop's; single edits stay.
+- **After an update** (`ingest/DerivationRefresh`): names, categories and transfers are recomputed once at start when their
+  rules changed. Raise `VERSION` with every such change.
 
 ## M8 — calendar view (approved plan)
 

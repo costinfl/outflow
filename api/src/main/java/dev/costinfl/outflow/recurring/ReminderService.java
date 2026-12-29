@@ -62,8 +62,9 @@ public class ReminderService {
         return jdbc.query("""
                 SELECT id, merchant_id, name, currency, cadence, amount_kind, expected_amount_minor, next_expected_date,
                        remind_days_before
-                FROM subscription
-                WHERE state = 'CONFIRMED' AND direction = 'OUT' AND remind_days_before IS NOT NULL
+                FROM subscription s
+                WHERE NOT """ + SubscriptionService.OWN_TRANSFER + """
+                  AND state = 'CONFIRMED' AND direction = 'OUT' AND remind_days_before IS NOT NULL
                   AND next_expected_date IS NOT NULL AND next_expected_date >= ?::date
                   AND next_expected_date - remind_days_before <= ?::date
                   AND (reminded_through IS NULL OR reminded_through < next_expected_date)
@@ -100,8 +101,9 @@ public class ReminderService {
         jdbc.query("""
                 SELECT id, name, currency, cadence, anchor_day, anchor_month, expected_amount_minor, amount_kind,
                        next_expected_date, remind_days_before
-                FROM subscription
-                WHERE state = 'CONFIRMED' AND direction = 'OUT' AND remind_days_before IS NOT NULL
+                FROM subscription s
+                WHERE NOT """ + SubscriptionService.OWN_TRANSFER + """
+                  AND state = 'CONFIRMED' AND direction = 'OUT' AND remind_days_before IS NOT NULL
                   AND next_expected_date IS NOT NULL
                 ORDER BY id""", rs -> {
             LocalDate next = rs.getObject("next_expected_date", LocalDate.class);

@@ -15,7 +15,9 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -53,6 +55,9 @@ public class MerchantController {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int movedTransactions,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int recategorizedTransactions) {}
 
+    public record NewShopName(
+            @Schema(description = "At most 60 characters; absent = the statement's name again") String name) {}
+
     private final JdbcTemplate jdbc;
     private final MerchantService merchants;
     private final CategoryService categories;
@@ -81,6 +86,24 @@ public class MerchantController {
                 (rs, i) -> new MerchantSummary(rs.getLong("id"), rs.getString("key"), rs.getString("display_name"),
                         rs.getLong("n"), rs.getString("category_code"),
                         Arrays.stream((String[]) rs.getArray("samples").getArray()).map(Iban::maskAll).toList()));
+    }
+
+    /** What one is called, and what to look it up with. */
+    @GetMapping("/{id}")
+    public MerchantService.Shop shop(@PathVariable long id) {
+        return merchants.shop(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    /** The user's own name for a merchant, shown everywhere and kept over uploads and updates. */
+    @PutMapping(path = "/{id}/name", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public MerchantService.Shop rename(@PathVariable long id, @RequestBody NewShopName body) {
+        try {
+            return merchants.rename(id, body.name()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+        }
     }
 
     /** How a raw description becomes a merchant key, step by step, and which category tier would apply. */
