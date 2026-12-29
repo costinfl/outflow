@@ -55,6 +55,20 @@ const NAME_FIELD =
 const ORGANISATION =
   /\b(?:SRL|SA|SCS|SNC|SCA|LTD|LIMITED|GMBH|AG|BV|NV|INC|LLC|PLC|SAS|SPA|IFN|BANK|BANCA|ROMANIA|ASOCIATIA|FUNDATIA|PRIMARIA|DIRECTIA|MINISTERUL|UNIVERSITATEA|SCOALA|LICEUL|GRADINITA|SPITALUL|CLINICA|CENTRUL|MEDICAL|HOSPITAL|ASIGURARI|INSURANCE|TRADING|SYSTEMS|SERVICES|SERV|GROUP|HOLDING|COMPANY|INTERNATIONAL|TREZORERIA|ADMINISTRATIA|ANAF|CNAS)\b/i
 const PERSON_LIKE = /^[\p{L}'-]+(?:[ .][\p{L}'-]+){1,4}$/u
+/** "Ana": how people name those they pay often. Also a brand's shape, so the well-known ones are listed. */
+const ONE_WORD = /^\p{L}[\p{L}'-]{2,}$/u
+const BRANDS = new Set(
+  `KAUFLAND LIDL CARREFOUR AUCHAN PROFI PENNY MEGAIMAGE SELGROS METRO CORA STARBUCKS MCDONALDS KFC
+  SPOTIFY NETFLIX DISNEY HBO APPLE GOOGLE MICROSOFT AMAZON EMAG ALTEX FLANCO DEDEMAN HORNBACH
+  IKEA JYSK DECATHLON TEMU VINTED OLX GLOVO WOLT TAZZ BOLT UBER OMV PETROM
+  MOL ROMPETROL LUKOIL SOCAR CATENA SENSIBLU ENEL ENGIE EON PPC ELECTRICA HIDROELECTRICA DISTRIGAZ
+  TERMOENERGETICA APANOVA DIGI ORANGE VODAFONE TELEKOM UPC REVOLUT PAYPAL WISE NETOPIA PAYU ING
+  BCR BRD CEC RAIFFEISEN UNICREDIT TRANSILVANIA ALPHA EXIMBANK LIBRA GARANTI OTP ALLIANZ GROUPAMA
+  OMNIASIG GENERALI SIGNAL EUROINS SAMEDAY CARGUS DPD GLS METROREX STB CFR TAROM RYANAIR
+  BOOKING AIRBNB GHISEUL`.split(/\s+/),
+)
+/** Not in the name of a shop ("Tranzactie la: FARMACIA ANA"); a one-word name is too common to replace there. */
+const NOT_IN_A_SHOP = '(?<!Tranzactie la:[^\\r\\n]{1,200})'
 /** A page's signature block (ING): the officers' names are on the line above their titles, "Sef Serviciu ...". */
 const SIGNATURE = /^([^\r\n]*)\r?\n[^\r\n]*(?:S|\u015E|\u0218)ef Serviciu/gmu
 /**
@@ -143,6 +157,22 @@ export function namePattern(name: string): RegExp {
   return new RegExp(p + '(?![\\p{L}\\d])', 'gu')
 }
 
+function highest(text: string, label: string): number {
+  let max = 0
+  for (const m of text.matchAll(new RegExp(`\\b${label}(\\d{1,6})\\b`, 'g'))) max = Math.max(max, Number(m[1]))
+  return max
+}
+
+/** Who a counterparty field names, without codes ("B2-A9") and a final dot; null when it is not a person. */
+function person(written: string): string | null {
+  const name = written
+    .split(/[ \t\n\x0B\f\r]+/)
+    .filter((word) => !/\d/.test(word))
+    .join(' ')
+    .replace(/[ .,-]+$/, '')
+  return PERSON_LIKE.test(name) || (ONE_WORD.test(name) && !BRANDS.has(fold(name))) ? name : null
+}
+
 /** Enough of the original to recognise it in the report, not enough to leak it. */
 function peek(original: string): string {
   const s = strip(original)
@@ -192,6 +222,9 @@ class Anonymizer {
   private readonly emailOf = new Map<string, string>()
   private readonly noteOf = new Map<string, string>()
   readonly keptCounterparties: string[] = []
+  /** A name as written, with codes ("Ana Pop B2-A9") or a final dot: folded, to the name without them. */
+  private readonly writtenAs = new Map<string, string>()
+  private readonly oneWord = new Set<string>()
   detectedNames = 0
   private readonly names: string[]
   private readonly key: CryptoKey
@@ -256,21 +289,30 @@ class Anonymizer {
 
   async run(text: string): Promise<string> {
     let s = text
+    // The highest PERSON_n and NOTE_n already in the file, from an earlier run: new ones continue after them.
+    const persons = highest(s, 'PERSON_')
+    const notes = highest(s, 'NOTE_')
     for (const h of s.matchAll(HOLDER)) {
       const name = strip(h[2]!)
-      if (name && ibanFind(name) == null && !this.names.some((n) => n.toLowerCase() === name.toLowerCase())) {
+      if (name && !/^PERSON_\d+$/.test(name) && ibanFind(name) == null && !this.names.some((n) => n.toLowerCase() === name.toLowerCase())) {
         this.names.unshift(name)
       }
     }
     // Counterparty fields: people are replaced like listed names; organisations are kept and reported.
     for (const f of s.matchAll(NAME_FIELD)) {
       const value = strip(f[1]!)
-      if (!value || /^PERSON_\d+$/.test(value)) continue
-      const organisation = ORGANISATION.test(value.replace(/\./g, ''))
-      if (!organisation && PERSON_LIKE.test(value)) {
-        if (!this.names.some((n) => n.toLowerCase() === value.toLowerCase())) {
-          this.names.push(value)
+      if (!value || /^PERSON_\d+(?:\/.*)?$/.test(value)) continue
+      const written = strip(value.replace(/\/.*/, '')) // "Ana Pop/70829": a reference follows
+      const who = person(written)
+      if (who !== null && !ORGANISATION.test(value.replace(/\./g, ''))) {
+        if (!this.names.some((n) => n.toLowerCase() === who.toLowerCase())) {
+          this.names.push(who)
           this.detectedNames++
+          if (!who.includes(' ')) this.oneWord.add(fold(who))
+        }
+        if (written !== who && !this.writtenAs.has(fold(written))) {
+          this.writtenAs.set(fold(written), who)
+          this.names.push(written)
         }
       } else if (!this.keptCounterparties.includes(value)) {
         this.keptCounterparties.push(value)
@@ -297,7 +339,7 @@ class Anonymizer {
       const value = strip(m[1] !== undefined ? m[2]! : m[4]!)
       if (!value || SYSTEM_MEMO.test(value)) return null
       const k = fold(value)
-      if (!this.noteOf.has(k)) this.noteOf.set(k, `NOTE_${this.noteOf.size + 1}`)
+      if (!this.noteOf.has(k)) this.noteOf.set(k, `NOTE_${notes + this.noteOf.size + 1}`)
       return prefix + this.noteOf.get(k)!
     })
     for (let before: string | null = null; s !== before; ) {
@@ -325,12 +367,19 @@ class Anonymizer {
       return this.emailOf.get(e)!
     })
     s = await this.replace(s, PHONE, 'phone', async (m) => '0700' + (await this.digits('phone', m[0].replace(/\D/g, ''), 6)))
-    for (const name of [...this.names]) {
-      const k = fold(name)
-      if (!this.personOf.has(k)) this.personOf.set(k, `PERSON_${this.personOf.size + 1}`)
-      const person = this.personOf.get(k)!
-      s = await this.replace(s, namePattern(name), 'name', () => person)
-      const words = strip(name).split(/[ \t\n\x0B\f\r]+/)
+    const wordsOf = (name: string) => strip(name).split(/[ \t\n\x0B\f\r]+/)
+    const keyOf = (name: string) => fold(this.writtenAs.get(fold(name)) ?? name)
+    for (const name of this.names) {
+      const k = keyOf(name)
+      if (!this.personOf.has(k)) this.personOf.set(k, `PERSON_${persons + this.personOf.size + 1}`)
+    }
+    // Longest first: "Ana Pop B2-A9" before "Ana Pop" before "Ana".
+    for (const name of [...this.names].sort((a, b) => wordsOf(b).length - wordsOf(a).length || b.length - a.length)) {
+      const person = this.personOf.get(keyOf(name))!
+      const pattern = namePattern(name)
+      const where = this.oneWord.has(fold(name)) ? new RegExp(NOT_IN_A_SHOP + pattern.source, pattern.flags) : pattern
+      s = await this.replace(s, where, 'name', () => person)
+      const words = wordsOf(name)
       if (words.length === 2) s = await this.replace(s, namePattern(`${words[1]} ${words[0]}`), 'name', () => person)
     }
     return s

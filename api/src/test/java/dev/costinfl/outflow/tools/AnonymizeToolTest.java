@@ -130,7 +130,7 @@ class AnonymizeToolTest {
     @Test
     void goldenFilesSharedWithTheBrowserVersion() throws Exception {
         Path fixtures = Path.of("..", "web", "test", "anonymize");
-        for (String name : List.of("ro-cp1250", "generic-utf8-bom", "ing-utf8")) {
+        for (String name : List.of("ro-cp1250", "generic-utf8-bom", "ing-utf8", "ing-names")) {
             Path out = dir.resolve("golden-" + name + ".csv");
             var process = new ProcessBuilder(ProcessHandle.current().info().command().orElse("java"), TOOL.toString(),
                     "--in", fixtures.resolve("raw-" + name + ".csv").toString(), "--out", out.toString(),
@@ -141,6 +141,25 @@ class AnonymizeToolTest {
             assertThat(Files.readAllBytes(out)).as(name)
                     .isEqualTo(Files.readAllBytes(fixtures.resolve("expected-" + name + ".csv")));
         }
+    }
+
+    /** The samples were anonymized already: today's rules find nobody new in their Beneficiar / Ordonator fields. */
+    @Test
+    void theRealSampleHoldsNoNameTheRulesWouldReplaceToday() throws Exception {
+        Path sample;
+        try (var files = Files.walk(Path.of("..", "samples", "ING Bank Romania"))) {
+            sample = files.filter(p -> p.toString().endsWith(".csv")).findFirst().orElseThrow();
+        }
+        Path out = dir.resolve("sample.csv");
+        var process = new ProcessBuilder(ProcessHandle.current().info().command().orElse("java"), TOOL.toString(),
+                "--in", sample.toString(), "--out", out.toString(), "--seed", "guard").redirectErrorStream(true).start();
+        String report = new String(process.getInputStream().readAllBytes());
+        assertThat(process.waitFor()).as(report).isZero();
+        var field = java.util.regex.Pattern.compile("(?:Beneficiar|Ordonator):[^,\\r\\n]*");
+        var before = field.matcher(Files.readString(sample)).results().map(java.util.regex.MatchResult::group).distinct().toList();
+        var after = field.matcher(Files.readString(out)).results().map(java.util.regex.MatchResult::group).distinct().toList();
+        // "Jane Doe" is the sample's own stand-in, put there by hand.
+        assertThat(before).filteredOn(v -> !after.contains(v) && !v.matches(".*(?:Jane Doe|/\\d+)")).isEmpty();
     }
 
     @Test

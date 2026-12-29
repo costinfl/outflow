@@ -5,14 +5,14 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | **M9** — what using the app on the real accounts showed (December 2026 exports) |
-| Last completed | **CP9.4** — shops: rename one, look one up on the web |
-| Next | **CP9.5** — anonymizer: names it misses |
+| Last completed | **CP9.5** — anonymizer: the names it missed |
+| Next | M9 is complete: PR to `main` when the user asks; then Revolut and BCR when the user sends them |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M9 — using it on the real accounts
 
 The user sent main and savings exports of 28 December 2026. **They are not in the repository and must not be:** the main
-one still holds a first name and a full name the anonymizer missed (CP9.5). Decided with the user:
+one still holds a first name and a full name the anonymizer missed then (fixed in CP9.5; a new run is needed). Decided with the user:
 - Accounts are told apart by bank, last 4 digits and a name the user gives. Full IBANs stay out (the rule holds).
 - A "Search the web" link for shops, only when tapped: the shop's name and city, never amounts, dates or people.
 
@@ -23,8 +23,21 @@ one still holds a first name and a full name the anonymizer missed (CP9.5). Deci
 - CP9.3 savings view: put aside, taken back and the change on Home; regular transfers among the upcoming ones; confirmed
   payments that are really moves to an own account no longer count as commitments (done).
 - CP9.4 shops: rename a shop; look one up (done).
-- CP9.5 anonymizer: one-word names, and names followed by codes, in Beneficiar / Ordonator.
+- CP9.5 anonymizer: one-word names, and names followed by codes, in Beneficiar / Ordonator (done).
 - Later, when the user sends them: Revolut and BCR.
+
+## CP9.5 — done
+
+593 backend tests green (1 new), 50 web; typecheck, build and demo build green. Tried on the December main export, outside the
+repository: none of the missed names or apartment codes is left, and both tools write the same bytes.
+
+- **Names in Beneficiar / Ordonator** (`tools/Anonymize.java` and `web/src/anonymize/anonymize.ts`, same rules): one word
+  ("Ana") unless a listed brand, an initial ("Ana F."), codes after or between the words (an apartment: replaced too), and
+  a "/reference" after the name. A one-word name is left alone inside shop names. Longest names are replaced first.
+- **Running it again** on an anonymized file numbers new people and notes after the ones there, so nobody shares a number.
+- **Tests:** a shared golden file (`ing-names`), and a check that today's rules find nobody new in the real sample.
+- **Known limits:** a shop paid by transfer under one word not in the brand list becomes a person; a building's owners'
+  association keeps its name (it is listed in the report).
 
 ## CP9.4 — done
 

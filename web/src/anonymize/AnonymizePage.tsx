@@ -77,8 +77,8 @@ export function AnonymizePage() {
       <details className="rounded-2xl bg-surface p-4 ring-1 ring-hairline">
         <summary className="cursor-pointer text-sm font-medium text-ink">Options: names and seed</summary>
         <label className="mt-3 block text-sm text-ink-2">
-          People to hide, one per line (you, family, people you send money to). The account holder is found
-          automatically.
+          People to hide, one per line (you, family, people you send money to). The account holder and the people in
+          Beneficiar / Ordonator fields are found automatically.
           <textarea
             value={names}
             onChange={(e) => setNames(e.target.value)}

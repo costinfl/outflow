@@ -49,8 +49,13 @@ Kept exactly: amounts, dates, merchant text, encoding, delimiter, quoting, pream
 `SamplesGuardTest` fails the build if anything in `samples/` still holds a real-looking IBAN (anything but `ANON`
 fakes and the documented example), a valid CNP, a real email or a card number.
 
-A value of a Beneficiar / Ordonator / Plătitor field counts as a person when it has 2–5 words, no digits and no
-organisation marker (SRL, SA, BANK, ASIGURARI, CLINICA, …). Everything kept as an organisation is listed in the
+A value of a Beneficiar / Ordonator / Plătitor field counts as a person when it has 1–5 words and no organisation marker
+(SRL, SA, BANK, ASIGURARI, CLINICA, …). Words with digits after or between them ("Ana Pop B2-A9", an apartment) are
+replaced with the name; "/reference" after it is not part of it. A single word is a person too ("Ana") unless it is one of
+the well-known brands listed in the tool (Revolut, eMAG, Digi, …): another shop paid by transfer under a one-word name
+becomes a `PERSON_n`, on purpose. A one-word name found this way is replaced everywhere except inside shop names
+("Tranzactie la: FARMACIA ANA"). A file anonymized before can be run again: new people and notes are numbered after
+the ones already in it. Everything kept as an organisation is listed in the
 report: check that list for people and add any to the names list. The same test applies to the cells of a signature
 block (the line right above an officer's title, "Şef Serviciu …").
 
