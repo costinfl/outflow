@@ -332,6 +332,82 @@
         },
         "type" : "object"
       },
+      "CounterpartAnswer" : {
+        "properties" : {
+          "accountId" : {
+            "description" : "It is this uploaded account (instead of belongs)",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "belongs" : {
+            "description" : "Whose it is; absent = not said",
+            "enum" : [ "OTHER", "CURRENT", "SAVINGS" ],
+            "type" : "string"
+          },
+          "name" : {
+            "description" : "What to call it, up to 60 characters; absent = no name",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CounterpartView" : {
+        "properties" : {
+          "accountId" : {
+            "description" : "One of the user's uploaded accounts",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "belongs" : {
+            "description" : "The user's answer: somebody else's, or their own but not uploaded; absent = not said",
+            "enum" : [ "OTHER", "CURRENT", "SAVINGS" ],
+            "type" : "string"
+          },
+          "holder" : {
+            "description" : "The name the bank prints with it",
+            "type" : "string"
+          },
+          "ibanMasked" : {
+            "example" : "RO71 •••• 3625",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "label" : {
+            "description" : "Bank and last four digits",
+            "example" : "BCR ···3625",
+            "type" : "string"
+          },
+          "lastDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "learned" : {
+            "description" : "accountId was learned from the transfers, not said by the user",
+            "type" : "boolean"
+          },
+          "maybeMine" : {
+            "description" : "Under the user's own name and not answered yet: ask whose it is",
+            "type" : "boolean"
+          },
+          "name" : {
+            "description" : "What the user calls it",
+            "type" : "string"
+          },
+          "roundUp" : {
+            "description" : "Where ING puts the Round Up change: the user's own",
+            "type" : "boolean"
+          },
+          "transactions" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "ibanMasked", "id", "label", "lastDate", "learned", "maybeMine", "roundUp", "transactions" ],
+        "type" : "object"
+      },
       "Coverage" : {
         "properties" : {
           "accountId" : {
@@ -2433,6 +2509,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "accountName" : {
+            "description" : "The user's account it is in",
+            "type" : "string"
+          },
           "amountMinor" : {
             "description" : "Signed minor units; negative = money out",
             "format" : "int64",
@@ -2454,6 +2534,20 @@
           },
           "categorySource" : {
             "description" : "USER, RULE, LEARNED, MCC, KEYWORD, SYSTEM; absent when uncategorized",
+            "type" : "string"
+          },
+          "counterpartId" : {
+            "description" : "The account on the other side, when the statement names one (GET /api/counterparts)",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "counterpartLabel" : {
+            "description" : "That account's bank and last four digits",
+            "example" : "BCR ···3625",
+            "type" : "string"
+          },
+          "counterpartName" : {
+            "description" : "What the user calls it",
             "type" : "string"
           },
           "currency" : {
@@ -2523,7 +2617,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "accountId", "amountMinor", "bookingDate", "currency", "description", "id", "merchantKey", "merchantName", "repaidMinor", "sharedMinor", "status" ],
+        "required" : [ "accountId", "accountName", "amountMinor", "bookingDate", "currency", "description", "id", "merchantKey", "merchantName", "repaidMinor", "sharedMinor", "status" ],
         "type" : "object"
       },
       "TransferAnswer" : {
@@ -2872,6 +2966,64 @@
           }
         },
         "tags" : [ "categories" ]
+      }
+    },
+    "/api/counterparts" : {
+      "get" : {
+        "operationId" : "counterparts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CounterpartView"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "counterparts" ]
+      }
+    },
+    "/api/counterparts/{id}" : {
+      "put" : {
+        "operationId" : "answerCounterpart",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CounterpartAnswer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CounterpartView"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "counterparts" ]
       }
     },
     "/api/fx-rates" : {

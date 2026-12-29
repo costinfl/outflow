@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
+import { BetweenAccounts } from '../accounts/BetweenAccounts'
 import { api, isDemo } from '../api/client'
 import type { Account, Category, TransactionList, TransactionView } from '../api/types'
 import { MarkControl } from '../marks/MarkControl'
@@ -274,15 +275,16 @@ export function TransactionRow({ t, categories, onChanged }: { t: TransactionVie
       {open && (
         <div className="space-y-2 px-3 pb-3 text-sm">
           <p className="rounded-lg bg-page px-2 py-1.5 font-mono text-xs break-words text-ink-2">{t.description}</p>
+          <BetweenAccounts t={t} onChanged={onChanged} />
           {t.transferState && (
             <p className="text-xs text-ink-2">
-              {t.amountMinor < 0 ? 'Transfer to' : 'Transfer from'} your {t.transferAccountName ?? 'other'} account
+              {t.amountMinor < 0 ? 'Transfer to' : 'Transfer from'} your {t.transferAccountName ?? t.counterpartLabel ?? 'other'} account
               {t.transferState === 'PAIRED' && t.transferCurrency && t.transferCurrency !== t.currency && t.transferAmountMinor != null
                 ? ` (${formatMoney(Math.abs(t.transferAmountMinor), t.transferCurrency)} ${t.amountMinor < 0 ? 'arrived' : 'left'} there)`
                 : ''}
               {t.transferState === 'PAIRED'
                 ? ': both sides found, not counted as spending.'
-                : ` (recognised by its IBAN; upload the ${t.transferAccountName ?? 'other'} statement to confirm). Not counted as spending.`}
+                : ` (recognised by its IBAN; upload the ${t.transferAccountName ?? t.counterpartLabel ?? 'other'} statement to confirm). Not counted as spending.`}
             </p>
           )}
           {t.repaidMinor > 0 && (

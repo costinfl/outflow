@@ -11,6 +11,8 @@ import dev.costinfl.outflow.ingest.parse.StatementDetector;
 import dev.costinfl.outflow.ingest.parse.StatementParseException;
 import dev.costinfl.outflow.ingest.parse.StatementParser;
 import dev.costinfl.outflow.category.CategoryService;
+import dev.costinfl.outflow.counterpart.CounterpartService;
+import dev.costinfl.outflow.mark.MarkService;
 import dev.costinfl.outflow.merchant.MerchantService;
 import dev.costinfl.outflow.recurring.SubscriptionService;
 import dev.costinfl.outflow.txn.SoftMatchService;
@@ -45,10 +47,14 @@ public class UploadService {
     private final SoftMatchService softMatches;
     private final TransferService transfers;
     private final SubscriptionService subscriptions;
+    private final CounterpartService counterparts;
+    private final MarkService marks;
 
     public UploadService(StatementDetector detector, AccountService accounts, ImportService imports,
             MerchantService merchants, CategoryService categories, SoftMatchService softMatches,
-            TransferService transfers, SubscriptionService subscriptions) {
+            TransferService transfers, SubscriptionService subscriptions, CounterpartService counterparts, MarkService marks) {
+        this.counterparts = counterparts;
+        this.marks = marks;
         this.detector = detector;
         this.accounts = accounts;
         this.imports = imports;
@@ -123,10 +129,15 @@ public class UploadService {
      */
     @Transactional
     public Derived derive() {
+        counterparts.assignMissing();
         merchants.assignMissing();
         var softMatch = softMatches.matchAll();
         categories.categorizeAll();
         var transferResult = transfers.pairAll();
+        // Now it is known which accounts are the user's: each gets a name of its own instead of the user's (CP9.2).
+        if (marks.following(merchants::separateAccounts) > 0) {
+            categories.categorizeAll();
+        }
         subscriptions.refreshNow();
         return new Derived(softMatch, transferResult);
     }

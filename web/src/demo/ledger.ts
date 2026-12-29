@@ -42,6 +42,7 @@ const ROWS: [string, number, string, string, number, number | null, string][] = 
 const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amountMinor, categoryId, description], i) => ({
   id: i + 1,
   accountId: 1,
+  accountName: 'Main',
   bookingDate: date,
   amountMinor,
   currency: 'RON',
@@ -56,7 +57,7 @@ const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amount
     : {}),
   // The savings transfer: the demo has only Main's statement, so it is one-sided, recognised by the Savings IBAN.
   ...(key === 'CONT ECONOMII'
-    ? { categorySource: 'SYSTEM', categoryConfidence: 1, transferState: 'PROVISIONAL', transferAccountName: 'Savings' }
+    ? { categorySource: 'SYSTEM', categoryConfidence: 1, transferState: 'PROVISIONAL', transferAccountName: 'Savings', counterpartId: 1, counterpartLabel: 'ING ···0001' }
     : {}),
   // Illustrative: the demo's own mark "Getting around" is on Bolt and Omv.
   ...(key === 'CONT ECONOMII' ? { markId: 2 } : merchantId === 3 || merchantId === 4 ? { markId: 4 } : {}),
@@ -248,3 +249,11 @@ export function demoTransactionMark(url: URL): GetResponse<'/api/transactions/{i
     similar: LEDGER.filter((x) => x.merchantKey === t?.merchantKey).length,
   }
 }
+
+/** The demo's savings transfer names one account; Main itself is never on the other side. */
+export const demoCounterparts: GetResponse<'/api/counterparts'> = [
+  {
+    id: 1, label: 'ING ···0001', ibanMasked: 'RO00 •••• 0001', holder: 'Cont Economii', accountId: 2, learned: true, roundUp: false,
+    maybeMine: false, transactions: 1, lastDate: '2026-03-12',
+  },
+]

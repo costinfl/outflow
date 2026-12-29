@@ -5,8 +5,8 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | **M9** — what using the app on the real accounts showed (December 2026 exports) |
-| Last completed | **CP9.1** — quick fixes: calendar reach, Donations and Savings, shop names, smaller categories on Home |
-| Next | **CP9.2** — the user's accounts: bank + last 4 digits, naming them, pairing the transfers left (then CP9.3–9.5) |
+| Last completed | **CP9.2** — the user's accounts: told apart, named, paired |
+| Next | **CP9.3** — a savings view on Home and in the calendar (then CP9.4 shops, CP9.5 anonymizer) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M9 — using it on the real accounts
@@ -19,12 +19,33 @@ one still holds a first name and a full name the anonymizer missed (CP9.5). Deci
 - CP9.1 quick fixes (done).
 - CP9.2 accounts: learn an account's own IBAN from its pairs, so transfers confirmed by IBAN need no question (43 savings
   transfers unpaired, 20 of them asked; their equal amounts are interchangeable); show and name counterpart accounts;
-  the user's own name covers savings, Round Up, Revolut and BCR (the credit): one merchant per account instead.
+  the user's own name covers savings, Round Up, Revolut and BCR (the credit): one merchant per account instead (done).
 - CP9.3 savings view: Home and the calendar say something useful for a savings account (its transfers are not spending, so
-  Home is empty today); standing transfers among the upcoming payments.
+  Home is empty today); standing transfers among the upcoming payments. Also: recurring payments the user confirmed
+  before their account was known to be their own are still counted as payments (Committed, upcoming).
 - CP9.4 shops: rename a shop; look one up.
 - CP9.5 anonymizer: one-word names, and names followed by codes, in Beneficiar / Ordonator.
 - Later, when the user sends them: Revolut and BCR.
+
+## CP9.2 — done
+
+558 backend tests green (10 new), 46 web (2 new); typecheck, build and demo build green. Checked in Chromium on both
+December exports: all 287 transfers between main and savings pair, none is asked about (244 and 20 questions before).
+
+- **`counterpart` (V26):** the account on the other side ("In contul", "Din contul"), read from the raw rows: HMAC, masked
+  IBAN and bank (from the IBAN's bank code, else the "Banca" field). Shown as "BCR ···3625"; the full IBAN never is.
+- **Learned accounts** (`TransferService.learn`): an ING export does not say its own IBAN, but the other statement does. An
+  IBAN whose transfers keep pairing with one uploaded account is that account's (3 pairs, 9 in 10 of its pairs, half of its
+  transactions in the common days). Recomputed from scratch each time; the user can say otherwise.
+- **Pairing:** where both sides name each other's account, equal amounts are matched in order, without a question. An IBAN
+  known to be somebody else's is never paired by amount alone.
+- **One merchant per own account** (`MerchantService.separateAccounts`): accounts under the holder's name, and any the user
+  named. The user's rules, marks, splits and rejections come along; confirmed payments follow their charges.
+- **The user's answer** (`PUT /api/counterparts/{id}`): a name, and whose it is. Own but not uploaded: transfers there are
+  PROVISIONAL (no `transfer_account_id`), neither spending nor income. Round Up's account is known to be the user's.
+- **Accounts page** and a "From … to …" line on every opened transaction, where the account can be named too.
+- **Real-sample tests:** the sample's largest "person" (Person_7) was the account holder; the tests keep the same totals,
+  split by account. Suggestions 53 → 57: 5,000 to savings twice a month, BCR and Revolut monthly, hidden before.
 
 ## CP9.1 — done
 

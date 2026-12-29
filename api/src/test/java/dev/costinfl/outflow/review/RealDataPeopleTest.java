@@ -11,6 +11,7 @@ import dev.costinfl.outflow.recurring.SubscriptionService;
 import dev.costinfl.outflow.review.ReviewCard.Kind;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,13 @@ class RealDataPeopleTest {
                 .filter(c -> c.kind() == Kind.UNCATEGORIZED_MERCHANT && c.name().equals(name)).findFirst().orElseThrow();
     }
 
+    /** Person_7 is the account holder (CP9.2): the cards of their accounts at other banks or not uploaded, largest first. */
+    List<ReviewCard> holdersAccounts() {
+        return review.inbox().cards().stream()
+                .filter(c -> c.kind() == Kind.UNCATEGORIZED_MERCHANT && c.name().startsWith("Person_7 · "))
+                .sorted(java.util.Comparator.comparingLong(ReviewCard::affectedMinor).reversed()).toList();
+    }
+
     /** Share of spending (money out that is not a transfer) with a category, in percent. */
     double coverage() {
         return jdbc.queryForObject("""
@@ -65,14 +73,24 @@ class RealDataPeopleTest {
     }
 
     @Test
-    void theBiggestPersonIsMoneyBothWays() {
-        var p7 = person("Person_7");
-
-        assertThat(p7.sentCount()).isEqualTo(90);
-        assertThat(p7.sentMinor()).isEqualTo(34_932_100);
-        assertThat(p7.receivedCount()).isEqualTo(264);
-        assertThat(p7.receivedMinor()).isEqualTo(37_220_100);
-        assertThat(p7.affectedMinor()).isEqualTo(p7.sentMinor() + p7.receivedMinor());
+    void theHoldersAccountsAreToldApartAndTheLargestIsMoneyBothWays() {
+        // Under the holder's name: 90 sent (349,321.00) and 264 received (372,201.00), with five accounts.
+        var all = jdbc.queryForMap("""
+                SELECT count(*) FILTER (WHERE amount_minor < 0) AS sent, sum(-amount_minor) FILTER (WHERE amount_minor < 0) AS sent_minor,
+                       count(*) FILTER (WHERE amount_minor > 0) AS received, sum(amount_minor) FILTER (WHERE amount_minor > 0) AS received_minor,
+                       count(DISTINCT merchant_id) AS accounts
+                FROM transaction WHERE counterparty_raw = 'PERSON_7'""");
+        assertThat(all.toString()).isEqualTo("{sent=90, sent_minor=34932100, received=264, received_minor=37220100, accounts=5}");
+        // The 73 that came back from Round Up are recognised as the holder's own; the rest are asked about, one by one.
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM transaction WHERE counterparty_raw = 'PERSON_7' AND transfer_state IS NOT NULL",
+                Integer.class)).isEqualTo(73);
+        var cards = holdersAccounts();
+        assertThat(cards).hasSize(4);
+        assertThat(cards.stream().mapToLong(ReviewCard::sentMinor).sum()).isEqualTo(34_932_100);
+        var largest = cards.getFirst();
+        assertThat(largest.sentCount()).isEqualTo(61);
+        assertThat(largest.receivedCount()).isEqualTo(187);
+        assertThat(largest.affectedMinor()).isEqualTo(largest.sentMinor() + largest.receivedMinor());
     }
 
     @Test
@@ -81,7 +99,9 @@ class RealDataPeopleTest {
         long spentBefore = spent();
 
         // Person_7: own money moving both ways. Person_4 and Person_3: money sent only, for something the user knows.
-        categories.setMerchantCategory(person("Person_7").merchantId(), categories.categoryId("TRANSFER"), null);
+        for (ReviewCard c : holdersAccounts()) {
+            categories.setMerchantCategory(c.merchantId(), categories.categoryId("TRANSFER"), null);
+        }
         categories.setMerchantCategory(person("Person_4").merchantId(), categories.categoryId("HOUSING"), Direction.OUT);
         categories.setMerchantCategory(person("Person_3").merchantId(), categories.categoryId("OTHER"), Direction.OUT);
         subscriptions.refreshNow(); // as the review endpoint does: a transfer is no subscription
@@ -92,7 +112,7 @@ class RealDataPeopleTest {
         assertThat(after).isGreaterThanOrEqualTo(78.0);
         // Person_7's transfers leave spending; Person_4's and Person_3's stay in it, now categorized.
         assertThat(spent()).isEqualTo(spentBefore - 34_932_100);
-        assertThat(review.inbox().cards()).noneMatch(c -> c.name().matches("Person_[347]"));
+        assertThat(review.inbox().cards()).noneMatch(c -> c.name().matches("Person_[347]( · .*)?"));
     }
 
     /**
@@ -146,11 +166,12 @@ class RealDataPeopleTest {
     void aSpendingAnswerForMoneySentNeverTurnsMoneyReceivedIntoRefunds() {
         long spentBefore = spent();
 
-        categories.setMerchantCategory(person("Person_7").merchantId(), categories.categoryId("HOUSING"), Direction.OUT);
+        var account = holdersAccounts().getFirst(); // 61 sent, 187 received
+        categories.setMerchantCategory(account.merchantId(), categories.categoryId("HOUSING"), Direction.OUT);
 
-        // Before directions, "applies to all" made Person_7's 372,201 RON received a Housing refund.
+        // Before directions, "applies to all" made the money received a Housing refund.
         assertThat(spent()).isEqualTo(spentBefore);
-        assertThat(person("Person_7").receivedMinor()).isEqualTo(37_220_100);
-        assertThat(person("Person_7").sentCount()).isZero();
+        assertThat(person(account.name()).receivedMinor()).isEqualTo(account.receivedMinor());
+        assertThat(person(account.name()).sentCount()).isZero();
     }
 }

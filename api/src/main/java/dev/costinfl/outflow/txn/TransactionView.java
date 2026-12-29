@@ -37,4 +37,8 @@ public record TransactionView(
         @Schema(description = "The recurring payment (or proposal) this is a charge of") Long subscriptionId,
         String subscriptionName,
         @Schema(description = "PROPOSED, CONFIRMED or ENDED") String subscriptionState,
-        @Schema(description = "The mark it shows (GET /api/marks); absent when none") Long markId) {}
+        @Schema(description = "The mark it shows (GET /api/marks); absent when none") Long markId,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The user's account it is in") String accountName,
+        @Schema(description = "The account on the other side, when the statement names one (GET /api/counterparts)") Long counterpartId,
+        @Schema(description = "That account's bank and last four digits", example = "BCR ···3625") String counterpartLabel,
+        @Schema(description = "What the user calls it") String counterpartName) {}

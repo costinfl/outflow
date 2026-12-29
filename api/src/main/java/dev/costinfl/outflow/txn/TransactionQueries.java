@@ -1,5 +1,6 @@
 package dev.costinfl.outflow.txn;
 
+import dev.costinfl.outflow.counterpart.CounterpartService;
 import dev.costinfl.outflow.ingest.parse.Iban;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,15 +14,20 @@ import org.springframework.stereotype.Component;
 public class TransactionQueries {
 
     static final String SELECT = """
-            SELECT t.id, t.account_id, t.booking_date, t.amount_minor, t.currency, t.others_share_minor, t.repaid_minor, t.description_raw,
+            SELECT t.id, t.account_id, oa.name AS account_name, t.counterpart_id, cp.name AS counterpart_name,
+                   """ + CounterpartService.LABEL_SQL + """
+                    AS counterpart_label, t.booking_date, t.amount_minor, t.currency, t.others_share_minor, t.repaid_minor, t.description_raw,
                    m.key AS merchant_key, m.display_name, t.category_id, c.code AS category_code,
-                   t.category_source, t.category_confidence, t.transfer_state, ta.name AS transfer_account_name, t.status,
+                   t.category_source, t.category_confidence, t.transfer_state, CASE WHEN t.transfer_state IS NOT NULL THEN coalesce(ta.name, cp.name, CASE WHEN cp.round_up THEN 'Round Up' END) END
+                       AS transfer_account_name, t.status,
                    tt.amount_minor AS transfer_amount_minor, tt.currency AS transfer_currency,
                    t.subscription_id, s.name AS subscription_name, s.state AS subscription_state,
                    """ + Scope.MARK + """
                     AS mark_id
             FROM transaction t
             JOIN merchant m ON m.id = t.merchant_id
+            JOIN account oa ON oa.id = t.account_id
+            LEFT JOIN counterpart cp ON cp.id = t.counterpart_id
             LEFT JOIN category c ON c.id = t.category_id
             LEFT JOIN account ta ON ta.id = t.transfer_account_id
             LEFT JOIN transfer_pair tp ON tp.id = t.transfer_pair_id
@@ -39,7 +45,9 @@ public class TransactionQueries {
             rs.getString("transfer_account_name"), (Long) rs.getObject("transfer_amount_minor"),
             rs.getString("transfer_currency"), rs.getString("status"), (Long) rs.getObject("subscription_id"),
             rs.getString("subscription_name"), rs.getString("subscription_state"),
-            rs.getLong("mark_id") == 0 ? null : rs.getLong("mark_id"));
+            rs.getLong("mark_id") == 0 ? null : rs.getLong("mark_id"),
+            rs.getString("account_name"), (Long) rs.getObject("counterpart_id"),
+            rs.getObject("counterpart_id") == null ? null : rs.getString("counterpart_label"), rs.getString("counterpart_name"));
 
     private final JdbcTemplate jdbc;
 

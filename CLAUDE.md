@@ -16,7 +16,7 @@ recurring payments for the user to confirm.
   Tests: JUnit 5, AssertJ, Testcontainers.
 - `web/` — React 19, Vite, TypeScript, Tailwind v4, react-router (hash routing, for GitHub Pages). TS client (`openapi-fetch`) typed from `api/openapi.json` via `openapi-typescript`.
 - Base package `dev.costinfl.outflow`. Packages are feature slices (`ingest`, `txn`, `merchant`,
-  `category`, `recurring`, `review`, `insight`, `split`, `mark`, `system`); each owns its tables, service and controller.
+  `category`, `recurring`, `review`, `insight`, `split`, `mark`, `counterpart`, `system`); each owns its tables, service and controller.
 
 ## Commands
 
@@ -54,9 +54,9 @@ DB connection: env `OUTFLOW_DB_URL`, `OUTFLOW_DB_USER`, `OUTFLOW_DB_PASSWORD` (d
 IBAN HMAC key: `OUTFLOW_IBAN_HMAC_KEY` (base64, ≥ 32 bytes) or generated once into `$OUTFLOW_DATA_DIR/iban-hmac.key`
 (default `./data`, gitignored). Tests use a fixed key from `api/src/test/resources/config/application.yml`.
 After changing merchant, category or transfer rules (seeds too), raise `DerivationRefresh.VERSION`: existing data is recomputed at start.
-Pipeline per upload (one DB transaction): parse → import → `UploadService.derive()`: `MerchantService.assignMissing` →
+Pipeline per upload (one DB transaction): parse → import → `UploadService.derive()`: `CounterpartService.assignMissing` (the other side's IBAN, as hash + mask) → `MerchantService.assignMissing` →
 `SoftMatchService.matchAll` (pending rows superseded by their posted version) → `CategoryService.categorizeAll` →
-`TransferService.pairAll` (recomputes own-account transfer pairs) → `SubscriptionService.refreshNow` (also after
+`TransferService.pairAll` (learns which uploaded account an IBAN is, then recomputes own-account transfer pairs) → `MerchantService.separateAccounts` (own and named accounts are merchants of their own) → `SubscriptionService.refreshNow` (also after
 category or alias changes; detects payments and, from INCOME-category money in, recurring income: `direction` OUT/IN). Superseded pending rows count nowhere (`Scope.PERIOD` excludes them). Transactions with `category_source = 'USER'` are never recomputed.
 Home-screen numbers: every figure is a sum over a `txn.Scope` predicate; the transaction list uses the same
 predicates, so figures always equal their drill-through. Never compute a figure outside `Scope`. Figures sum

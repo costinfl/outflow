@@ -64,6 +64,12 @@ public class SubscriptionService {
     public RefreshResult refresh(LocalDate today) {
         // A pending charge replaced by its posted version is no longer one of a subscription's charges.
         jdbc.update("UPDATE transaction SET subscription_id = NULL WHERE superseded_by IS NOT NULL AND subscription_id IS NOT NULL");
+        // Its charges are under another name now (an alias, an account told apart): the subscription goes with them.
+        jdbc.update("""
+                UPDATE subscription s SET merchant_id = x.merchant_id, updated_at = now()
+                FROM (SELECT subscription_id, min(merchant_id) AS merchant_id FROM transaction
+                      WHERE subscription_id IS NOT NULL GROUP BY subscription_id HAVING min(merchant_id) = max(merchant_id)) x
+                WHERE x.subscription_id = s.id AND s.merchant_id <> x.merchant_id""");
         // Confirmed subscriptions claim their new charges first, so a price change is not proposed as a new stream.
         int claimed = alerts.check(today);
         List<Subscription> live = new ArrayList<>(jdbc.query(

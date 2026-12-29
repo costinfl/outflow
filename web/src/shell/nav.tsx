@@ -58,6 +58,16 @@ export const DESTINATIONS: Destination[] = [
     ),
   },
   {
+    to: '/accounts',
+    label: 'Accounts',
+    icon: icon(
+      <>
+        <path d="M4 10 12 5l8 5M5 10h14M4.5 19h15" />
+        <path d="M7 10v6M12 10v6M17 10v6" />
+      </>,
+    ),
+  },
+  {
     to: '/upload',
     label: 'Upload',
     tab: true,

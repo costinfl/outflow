@@ -19,7 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class DerivationRefresh implements ApplicationRunner {
 
     /** Raise it with every change of those rules (names, seed aliases and keywords, pairing, recurrence). */
-    static final int VERSION = 1;
+    static final int VERSION = 2;
 
     private static final Logger log = LoggerFactory.getLogger(DerivationRefresh.class);
 

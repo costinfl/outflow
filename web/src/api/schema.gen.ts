@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/counterparts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["counterparts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/counterparts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["answerCounterpart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fx-rates": {
         parameters: {
             query?: never;
@@ -980,6 +1012,55 @@ export interface components {
             /** Format: int64 */
             expectedAmountMinor?: number;
             name?: string;
+        };
+        CounterpartAnswer: {
+            /**
+             * Format: int64
+             * @description It is this uploaded account (instead of belongs)
+             */
+            accountId?: number;
+            /**
+             * @description Whose it is; absent = not said
+             * @enum {string}
+             */
+            belongs?: "OTHER" | "CURRENT" | "SAVINGS";
+            /** @description What to call it, up to 60 characters; absent = no name */
+            name?: string;
+        };
+        CounterpartView: {
+            /**
+             * Format: int64
+             * @description One of the user's uploaded accounts
+             */
+            accountId?: number;
+            /**
+             * @description The user's answer: somebody else's, or their own but not uploaded; absent = not said
+             * @enum {string}
+             */
+            belongs?: "OTHER" | "CURRENT" | "SAVINGS";
+            /** @description The name the bank prints with it */
+            holder?: string;
+            /** @example RO71 •••• 3625 */
+            ibanMasked: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Bank and last four digits
+             * @example BCR ···3625
+             */
+            label: string;
+            /** Format: date */
+            lastDate: string;
+            /** @description accountId was learned from the transfers, not said by the user */
+            learned: boolean;
+            /** @description Under the user's own name and not answered yet: ask whose it is */
+            maybeMine: boolean;
+            /** @description What the user calls it */
+            name?: string;
+            /** @description Where ING puts the Round Up change: the user's own */
+            roundUp: boolean;
+            /** Format: int32 */
+            transactions: number;
         };
         Coverage: {
             /** Format: int64 */
@@ -2164,6 +2245,8 @@ export interface components {
         TransactionView: {
             /** Format: int64 */
             accountId: number;
+            /** @description The user's account it is in */
+            accountName: string;
             /**
              * Format: int64
              * @description Signed minor units; negative = money out
@@ -2177,6 +2260,18 @@ export interface components {
             categoryId?: number;
             /** @description USER, RULE, LEARNED, MCC, KEYWORD, SYSTEM; absent when uncategorized */
             categorySource?: string;
+            /**
+             * Format: int64
+             * @description The account on the other side, when the statement names one (GET /api/counterparts)
+             */
+            counterpartId?: number;
+            /**
+             * @description That account's bank and last four digits
+             * @example BCR ···3625
+             */
+            counterpartLabel?: string;
+            /** @description What the user calls it */
+            counterpartName?: string;
             /** @example RON */
             currency: string;
             /** @description Bank text with IBANs masked */
@@ -2459,6 +2554,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"][];
+                };
+            };
+        };
+    };
+    counterparts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartView"][];
+                };
+            };
+        };
+    };
+    answerCounterpart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterpartAnswer"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterpartView"];
                 };
             };
         };
