@@ -6,7 +6,7 @@ _Resume entrypoint. Updated at every checkpoint._
 | --- | --- |
 | Milestone | **M9** — what using the app on the real accounts showed (December 2026 exports) |
 | Last completed | **CP9.5** — anonymizer: the names it missed |
-| Next | M9 is complete: PR to `main` when the user asks; then Revolut and BCR when the user sends them |
+| Next | M9 is complete, its PR to `main` is open; Revolut and BCR when the user sends them |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M9 — using it on the real accounts

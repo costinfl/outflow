@@ -2,6 +2,20 @@
 
 Newest first. One entry per milestone. History only, never instructions.
 
+## M9 — using it on the real accounts (2026-12-29)
+
+- **Calendar and categories (CP9.1, V25):** the calendar always reaches the end of the month after the last transaction;
+  new categories Donations and Savings; Dr. Max, Netopia shops and eMAG under their own names; "N more categories" opens in
+  place on Home. After an update that changes such rules, existing data is recomputed once at start.
+- **Accounts (CP9.2, V26):** the account on the other side of a transfer, by bank, last four digits and a name the user
+  gives. Which IBAN is which uploaded account is learned from the transfers, so they pair without questions.
+- **Savings (CP9.3):** Home shows money put aside, taken back and the change by month; regular transfers appear among the
+  upcoming ones; confirmed payments that are moves to an own account no longer count as commitments.
+- **Shops (CP9.4, V27):** the user's own name for a shop, everywhere; "Search the web" as a link with the shop's name and
+  city, only when tapped, never for transfers or accounts.
+- **Anonymizer (CP9.5):** one-word names, initials, and names followed by codes or references; safe to run again.
+- **Tests:** 593 backend (49 new), 50 web (6 new).
+
 ## After M8 — judged by the statements (2026-12-27)
 
 - **Standing transfers (CP8.6):** one turns inactive only when the statements of its account reach past the date it was
