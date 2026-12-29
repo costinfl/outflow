@@ -388,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/merchants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["shop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/merchants/{id}/mark": {
         parameters: {
             query?: never;
@@ -399,6 +415,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["unmarkMerchant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/merchants/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["rename"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -657,7 +689,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["rename"];
+        patch: operations["rename_1"];
         trace?: never;
     };
     "/api/subscriptions/{id}/confirm": {
@@ -1659,6 +1691,10 @@ export interface components {
             /** @description Matched against the merchant key */
             pattern: string;
         };
+        NewShopName: {
+            /** @description At most 60 characters; absent = the statement's name again */
+            name?: string;
+        };
         ParserCandidate: {
             name: string;
             parserId: string;
@@ -2028,6 +2064,20 @@ export interface components {
              */
             transactionId?: number;
         };
+        Shop: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description False for one of the accounts, which are named by PUT /api/counterparts/{id} */
+            renamable: boolean;
+            /**
+             * @description What to look it up with on the web: the shop's name and city from a card purchase, nothing else; absent for people and accounts
+             * @example Alex Decor Srl Bucuresti
+             */
+            search?: string;
+            /** @description The name read from the statement, when the user gave it another */
+            statementName?: string;
+        };
         Skip: {
             key: string;
         };
@@ -2311,6 +2361,8 @@ export interface components {
              * @description The mark it shows (GET /api/marks); absent when none
              */
             markId?: number;
+            /** Format: int64 */
+            merchantId: number;
             merchantKey: string;
             merchantName: string;
             /**
@@ -3073,6 +3125,28 @@ export interface operations {
             };
         };
     };
+    shop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shop"];
+                };
+            };
+        };
+    };
     unmarkMerchant: {
         parameters: {
             query?: never;
@@ -3090,6 +3164,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewShopName"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Shop"];
+                };
             };
         };
     };
@@ -3456,7 +3556,7 @@ export interface operations {
             };
         };
     };
-    rename: {
+    rename_1: {
         parameters: {
             query?: never;
             header?: never;

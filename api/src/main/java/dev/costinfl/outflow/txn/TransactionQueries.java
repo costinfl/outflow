@@ -17,7 +17,7 @@ public class TransactionQueries {
             SELECT t.id, t.account_id, oa.name AS account_name, t.counterpart_id, cp.name AS counterpart_name,
                    """ + CounterpartService.LABEL_SQL + """
                     AS counterpart_label, t.booking_date, t.amount_minor, t.currency, t.others_share_minor, t.repaid_minor, t.description_raw,
-                   m.key AS merchant_key, m.display_name, t.category_id, c.code AS category_code,
+                   t.merchant_id, m.key AS merchant_key, m.display_name, t.category_id, c.code AS category_code,
                    t.category_source, t.category_confidence, t.transfer_state, CASE WHEN t.transfer_state IS NOT NULL THEN coalesce(ta.name, cp.name, CASE WHEN cp.round_up THEN 'Round Up' END) END
                        AS transfer_account_name, t.status,
                    tt.amount_minor AS transfer_amount_minor, tt.currency AS transfer_currency,
@@ -38,7 +38,7 @@ public class TransactionQueries {
 
     static final RowMapper<TransactionView> ROW = (rs, i) -> new TransactionView(
             rs.getLong("id"), rs.getLong("account_id"), rs.getObject("booking_date", java.time.LocalDate.class),
-            rs.getLong("amount_minor"), rs.getString("currency"), rs.getLong("others_share_minor"), rs.getLong("repaid_minor"), rs.getString("display_name"),
+            rs.getLong("amount_minor"), rs.getString("currency"), rs.getLong("others_share_minor"), rs.getLong("repaid_minor"), rs.getLong("merchant_id"), rs.getString("display_name"),
             rs.getString("merchant_key"), Iban.maskAll(rs.getString("description_raw")),
             (Long) rs.getObject("category_id"), rs.getString("category_code"), rs.getString("category_source"),
             rs.getBigDecimal("category_confidence"), rs.getString("transfer_state"),

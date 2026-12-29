@@ -1,5 +1,5 @@
 import type { GetPath, GetResponse } from '../api/types'
-import { demoAccountsInclude, demoCategory, demoCalendar, demoCounterparts, demoMarks, demoStats, demoTransactionMark, demoTransactions } from './ledger'
+import { demoAccountsInclude, demoCategory, demoCalendar, demoCounterparts, demoMarks, demoShop, demoStats, demoTransactionMark, demoTransactions } from './ledger'
 import { demoCommitted, demoExpected, demoRecurring } from './recurring'
 
 /**
@@ -84,6 +84,8 @@ export const fixtures: { [P in GetPath]: Fixture<GetResponse<P>> } = {
     categoryCode: 'SUBSCRIPTIONS',
     categorySource: 'KEYWORD',
   },
+  // After /explain: the first match answers.
+  '/api/merchants/{id}': demoShop,
   '/api/transactions': demoTransactions,
   '/api/transactions/{id}/mark': demoTransactionMark,
   '/api/marks': demoMarks,

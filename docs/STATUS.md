@@ -5,8 +5,8 @@ _Resume entrypoint. Updated at every checkpoint._
 | | |
 | --- | --- |
 | Milestone | **M9** — what using the app on the real accounts showed (December 2026 exports) |
-| Last completed | **CP9.3** — a savings view on Home and in the calendar |
-| Next | **CP9.4** — shops: rename a shop, look one up (then CP9.5 anonymizer) |
+| Last completed | **CP9.4** — shops: rename one, look one up on the web |
+| Next | **CP9.5** — anonymizer: names it misses |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
 
 ## M9 — using it on the real accounts
@@ -22,9 +22,23 @@ one still holds a first name and a full name the anonymizer missed (CP9.5). Deci
   the user's own name covers savings, Round Up, Revolut and BCR (the credit): one merchant per account instead (done).
 - CP9.3 savings view: put aside, taken back and the change on Home; regular transfers among the upcoming ones; confirmed
   payments that are really moves to an own account no longer count as commitments (done).
-- CP9.4 shops: rename a shop; look one up.
+- CP9.4 shops: rename a shop; look one up (done).
 - CP9.5 anonymizer: one-word names, and names followed by codes, in Beneficiar / Ordonator.
 - Later, when the user sends them: Revolut and BCR.
+
+## CP9.4 — done
+
+592 backend tests green (28 new), 47 web; typecheck, build and demo build green. Checked in Chromium on both December
+exports: 358 of 435 merchants can be looked up, every phrase read through; the app itself requests nothing off the machine.
+
+- **Names** (V27 `merchant.user_named`, `PUT /api/merchants/{id}/name`): the user's name replaces `display_name`, so every
+  screen has it; the key stays, so categories, recurrence and uploads do too. Undo gives the statement's name again. A
+  recurring payment called after the shop follows. When a rule change moves the shop to a new key, the name comes along,
+  unless that row also holds other shops. Accounts are named on the Accounts page instead (409).
+- **"Search the web"** (`normalize/ShopSearch`): a plain link to Google, opened by the user's tap, showing its exact words.
+  Only from a card purchase: the statement's shop name (never the user's own) and city; amounts, dates, cards and codes are
+  dropped. None for transfers, accounts, PayPal or Revolut. Known limit: a sole trader's shop can be called after them.
+- Both in an opened transaction and on the Review cards (`ShopTools`).
 
 ## CP9.3 — done
 

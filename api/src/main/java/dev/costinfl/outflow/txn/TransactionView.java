@@ -18,6 +18,7 @@ public record TransactionView(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
                 description = "The part of money in that pays back shared expenses (positive minor units, 0 when none); "
                         + "it counts nowhere") long repaidMinor,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long merchantId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String merchantName,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String merchantKey,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Bank text with IBANs masked")

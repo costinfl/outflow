@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
+import { ShopTools } from './ShopTools'
 import { BetweenAccounts } from '../accounts/BetweenAccounts'
 import { api, isDemo } from '../api/client'
 import type { Account, Category, TransactionList, TransactionView } from '../api/types'
@@ -278,6 +279,7 @@ export function TransactionRow({ t, categories, onChanged }: { t: TransactionVie
       {open && (
         <div className="space-y-2 px-3 pb-3 text-sm">
           <p className="rounded-lg bg-page px-2 py-1.5 font-mono text-xs break-words text-ink-2">{t.description}</p>
+          <ShopTools merchantId={t.merchantId} onRenamed={onChanged} />
           <BetweenAccounts t={t} onChanged={onChanged} />
           {t.transferState && (
             <p className="text-xs text-ink-2">

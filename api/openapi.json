@@ -1509,6 +1509,15 @@
         "required" : [ "matchType", "merchantKey", "pattern" ],
         "type" : "object"
       },
+      "NewShopName" : {
+        "properties" : {
+          "name" : {
+            "description" : "At most 60 characters; absent = the statement's name again",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ParserCandidate" : {
         "properties" : {
           "name" : {
@@ -2109,6 +2118,32 @@
         "required" : [ "splitPersonId" ],
         "type" : "object"
       },
+      "Shop" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "renamable" : {
+            "description" : "False for one of the accounts, which are named by PUT /api/counterparts/{id}",
+            "type" : "boolean"
+          },
+          "search" : {
+            "description" : "What to look it up with on the web: the shop's name and city from a card purchase, nothing else; absent for people and accounts",
+            "example" : "Alex Decor Srl Bucuresti",
+            "type" : "string"
+          },
+          "statementName" : {
+            "description" : "The name read from the statement, when the user gave it another",
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "renamable" ],
+        "type" : "object"
+      },
       "Skip" : {
         "properties" : {
           "key" : {
@@ -2620,6 +2655,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "merchantId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "merchantKey" : {
             "type" : "string"
           },
@@ -2670,7 +2709,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "accountId", "accountName", "amountMinor", "bookingDate", "currency", "description", "id", "merchantKey", "merchantName", "repaidMinor", "sharedMinor", "status" ],
+        "required" : [ "accountId", "accountName", "amountMinor", "bookingDate", "currency", "description", "id", "merchantId", "merchantKey", "merchantName", "repaidMinor", "sharedMinor", "status" ],
         "type" : "object"
       },
       "TransferAnswer" : {
@@ -3644,6 +3683,33 @@
         "tags" : [ "merchants" ]
       }
     },
+    "/api/merchants/{id}" : {
+      "get" : {
+        "operationId" : "shop",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Shop"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "merchants" ]
+      }
+    },
     "/api/merchants/{id}/mark" : {
       "delete" : {
         "operationId" : "unmarkMerchant",
@@ -3662,6 +3728,43 @@
           }
         },
         "tags" : [ "marks" ]
+      }
+    },
+    "/api/merchants/{id}/name" : {
+      "put" : {
+        "operationId" : "rename",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NewShopName"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Shop"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "merchants" ]
       }
     },
     "/api/review" : {
@@ -4083,7 +4186,7 @@
     },
     "/api/subscriptions/{id}" : {
       "patch" : {
-        "operationId" : "rename",
+        "operationId" : "rename_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",

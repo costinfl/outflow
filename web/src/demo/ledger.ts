@@ -48,6 +48,7 @@ const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amount
   currency: 'RON',
   sharedMinor: 0,
   repaidMinor: 0,
+  merchantId,
   merchantName: name,
   merchantKey: key,
   description,
@@ -61,8 +62,6 @@ const LEDGER: TransactionView[] = ROWS.map(([date, merchantId, key, name, amount
     : {}),
   // Illustrative: the demo's own mark "Getting around" is on Bolt and Omv.
   ...(key === 'CONT ECONOMII' ? { markId: 2 } : merchantId === 3 || merchantId === 4 ? { markId: 4 } : {}),
-  // merchant id is not part of TransactionView; kept for the merchant filter below
-  ...({ merchantId } as object),
 }))
 
 
@@ -72,7 +71,7 @@ const RECURRING: Record<number, { subscriptionId: number; name: string; cadence:
   7: { subscriptionId: 2, name: 'Enel', cadence: 'MONTHLY' },
   9: { subscriptionId: 5, name: 'Salariu Acme Srl', cadence: 'MONTHLY' },
 }
-const recurringOf = (t: TransactionView) => RECURRING[(t as unknown as { merchantId: number }).merchantId]
+const recurringOf = (t: TransactionView) => RECURRING[t.merchantId]
 // Charges of the demo's confirmed recurring payments show which one they belong to.
 for (const t of LEDGER) {
   const r = recurringOf(t)
@@ -90,6 +89,14 @@ function amountQuery(q: string): number | undefined {
   const decimals = sep >= 0 && s.length - sep - 1 <= 2
   const units = (decimals ? s.slice(0, sep) : s).replace(/[.,]/g, '')
   return Number(units + (decimals ? (s.slice(sep + 1) + '00').slice(0, 2) : '00'))
+}
+
+/** One shop: only card purchases can be looked up on the web, as in the real API (ShopSearch). */
+export function demoShop(url: URL): GetResponse<'/api/merchants/{id}'> {
+  const id = Number(url.pathname.split('/').pop())
+  const t = LEDGER.find((x) => x.merchantId === id)
+  const bought = /^(CUMPARARE POS|PLATA CARD) /.test(t?.description ?? '')
+  return { id, name: t?.merchantName ?? 'Shop', renamable: t != null && t.counterpartId == null, ...(t && bought ? { search: t.merchantName } : {}) }
 }
 
 /** The demo ledger rows in the accounts filter (?accounts=…, repeated); all rows are the Main account's. */
@@ -120,7 +127,7 @@ export function demoTransactions(url: URL): GetResponse<'/api/transactions'> {
     .filter((t) => (scope === 'SPEND' ? inSpend(t) : scope === 'INCOME' ? kindOf(t) === 'INCOME' : true))
     .filter((t) => !p.get('category') || t.categoryId === Number(p.get('category')))
     .filter((t) => p.get('uncategorized') !== 'true' || t.categoryId == null)
-    .filter((t) => !p.get('merchant') || (t as unknown as { merchantId: number }).merchantId === Number(p.get('merchant')))
+    .filter((t) => !p.get('merchant') || t.merchantId === Number(p.get('merchant')))
     .filter((t) => !p.has('recurring') || (recurringOf(t) != null) === (p.get('recurring') === 'true'))
     .filter((t) => !p.get('subscription') || recurringOf(t)?.subscriptionId === Number(p.get('subscription')))
     .filter((t) => p.get('transfers') !== 'true' || t.transferState != null)
@@ -163,7 +170,7 @@ export function demoCategory(url: URL): GetResponse<'/api/insights/categories/{i
       continue
     }
     const e = byMerchant.get(t.merchantKey) ?? {
-      merchantId: (t as unknown as { merchantId: number }).merchantId,
+      merchantId: t.merchantId,
       name: t.merchantName,
       amountMinor: 0,
       transactionCount: 0,

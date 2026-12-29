@@ -3,10 +3,13 @@ package dev.costinfl.outflow.merchant;
 import dev.costinfl.outflow.counterpart.CounterpartService;
 import dev.costinfl.outflow.merchant.normalize.Alias;
 import dev.costinfl.outflow.merchant.normalize.MerchantNormalizer;
+import dev.costinfl.outflow.merchant.normalize.ShopSearch;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -91,6 +94,82 @@ public class MerchantService {
         return names;
     }
 
+    /** Longest name the user can give. */
+    static final int NAME_MAX = 60;
+
+    /** What a merchant is called, and how to look it up (CP9.4). */
+    public record Shop(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(description = "The name read from the statement, when the user gave it another") String statementName,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "False for one of the accounts, which are named by PUT /api/counterparts/{id}") boolean renamable,
+            @Schema(description = "What to look it up with on the web: the shop's name and city from a card purchase, nothing "
+                    + "else; absent for people and accounts", example = "Alex Decor Srl Bucuresti") String search) {}
+
+    public Optional<Shop> shop(long id) {
+        return jdbc.query("SELECT key, display_name, user_named, counterpart_id IS NOT NULL FROM merchant WHERE id = ?", (rs, i) -> {
+            boolean account = rs.getBoolean(4);
+            return new Shop(id, rs.getString(2), rs.getBoolean(3) ? MerchantNormalizer.displayName(rs.getString(1)) : null,
+                    !account, account ? null : search(id));
+        }, id).stream().findFirst();
+    }
+
+    /** From its latest card purchase; never from a transfer, which names a person or an account. */
+    private String search(long id) {
+        return jdbc.query("""
+                SELECT description_raw, counterparty_raw FROM transaction
+                WHERE merchant_id = ? AND counterpart_id IS NULL AND transfer_state IS NULL
+                ORDER BY booking_date DESC, id DESC LIMIT 50""",
+                (rs, i) -> ShopSearch.of(rs.getString(1), rs.getString(2)), id).stream().flatMap(Optional::stream).findFirst().orElse(null);
+    }
+
+    /**
+     * The user's name for a merchant, on every screen; null (or the statement's own) goes back to the statement's. The key
+     * stays, so nothing else changes: categories, recurrence and later uploads work as before.
+     */
+    @Transactional
+    public Optional<Shop> rename(long id, String name) {
+        String given = name == null || name.isBlank() ? null : name.strip();
+        if (given != null && given.length() > NAME_MAX) {
+            throw new IllegalArgumentException("A name has at most " + NAME_MAX + " characters");
+        }
+        var before = shop(id);
+        if (before.isEmpty()) {
+            return before;
+        }
+        if (!before.get().renamable()) {
+            throw new IllegalStateException("This is an account: name it on the Accounts page");
+        }
+        String own = MerchantNormalizer.displayName(jdbc.queryForObject("SELECT key FROM merchant WHERE id = ?", String.class, id));
+        boolean named = given != null && !given.equals(own);
+        setName(id, before.get().name(), named ? given : own, named);
+        return shop(id);
+    }
+
+    /** Recurring payments called after the merchant follow; one the user named keeps its name. */
+    private void setName(long id, String from, String to, boolean userNamed) {
+        jdbc.update("UPDATE merchant SET display_name = ?, user_named = ? WHERE id = ?", to, userNamed, id);
+        jdbc.update("UPDATE subscription SET name = ? WHERE merchant_id = ? AND name = ?", to, id, from);
+    }
+
+    /**
+     * A better key (a new alias, an app update) can move a merchant the user named onto another row: the name comes along
+     * when that row holds nothing else. One that also holds other shops keeps its own name.
+     */
+    private void carryNames(Map<Long, Set<Long>> previousByMerchant) {
+        previousByMerchant.forEach((id, previous) -> {
+            if (previous.size() != 1) {
+                return;
+            }
+            jdbc.query("""
+                    SELECT p.display_name, m.display_name FROM merchant p, merchant m
+                    WHERE p.id = ? AND p.user_named AND m.id = ? AND NOT m.user_named AND m.counterpart_id IS NULL""",
+                    (rs, i) -> new String[] {rs.getString(1), rs.getString(2)}, previous.iterator().next(), id)
+                    .forEach(names -> setName(id, names[1], names[0], true));
+        });
+    }
+
     private int assign(String where) {
         var normalizer = normalizer();
         var accounts = accounts();
@@ -103,6 +182,7 @@ public class MerchantService {
                 FROM transaction t WHERE """ + " " + where + " ORDER BY t.id", (rs, i) -> new Row(rs.getLong(1), rs.getLong(2),
                 rs.getString(3), rs.getString(4), (Long) rs.getObject(5), (Long) rs.getObject(6)));
         int changed = 0;
+        var previous = new HashMap<Long, Set<Long>>(); // of the merchants now, where their transactions were before
         for (Row row : rows) {
             String key = normalizer.key(row.raw());
             Account account = row.counterpartId() == null ? null : accounts.get(row.counterpartId());
@@ -116,11 +196,13 @@ public class MerchantService {
                 jdbc.update("UPDATE transaction SET merchant_id = ? WHERE id = ?", merchantId, row.id());
                 changed++;
             }
+            previous.computeIfAbsent(merchantId, k -> new HashSet<>()).add(row.merchantId() == null ? 0L : row.merchantId());
         }
         for (Account account : accounts.values()) {
             jdbc.update("UPDATE merchant SET display_name = ? WHERE counterpart_id = ? AND display_name <> ?",
                     account.displayName(), account.id(), account.displayName());
         }
+        carryNames(previous);
         return changed;
     }
 

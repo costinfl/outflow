@@ -10,6 +10,11 @@ export function transactionsLink(month: string, scope?: TransactionScope, extra?
   return `/transactions?${p}`
 }
 
+/** A web search for a shop, opened only by the user's tap. `words` is what the API allows: its name and city. */
+export function webSearchUrl(words: string) {
+  return `https://www.google.com/search?${new URLSearchParams({ q: words })}`
+}
+
 /** Money put aside (or taken back), as the home screen's savings figures count it. */
 export function savedLink(month: string, direction?: 'OUT' | 'IN') {
   return `/transactions?${new URLSearchParams({ month, savings: '1', ...(direction ? { direction } : {}) })}`
