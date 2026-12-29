@@ -76,7 +76,8 @@ test('one-word names, initials, codes and references after a name are caught; br
   assert.equal(field(2), field(3), 'with an apartment, or last name first: the same person')
   assert.match(field(4), /^PERSON_\d+\/708$/)
   assert.ok(r.text.includes('Tranzactie la:FLORARIA VIOLETA'), 'a shop keeps its name')
-  assert.deepEqual(r.keptCounterparties, ['Asociatia B2C', 'Digi 12', 'J40/77/2012', 'eMAG'])
+  assert.deepEqual(r.keptCounterparties, ['ASOCIAŢIA BLOCK_1', 'Asociatia BLOCK_1', 'Asociatia BLOCK_2', 'Asociatia Copiii Fictivi', 'Digi 12', 'J40/77/2012', 'eMAG'])
+  assert.ok(!/B2C|Inventata/i.test(r.text), 'an owners association does not say where the user lives')
 })
 
 test('running it again keeps earlier fakes and never gives their numbers to someone else', async () => {

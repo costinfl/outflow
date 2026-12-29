@@ -12,6 +12,7 @@
  *   names            -> the account holder ("Titular: ..."), every name in --names, people named in Beneficiar /
  *                       Ordonator / Platitor fields, one-word names and codes after a name too (organisations are kept and listed) and the bank officers who
  *                       sign each page (the line above "Sef Serviciu ...") become PERSON_1, PERSON_2, ...
+ *   associations     -> an owners' association keeps "Asociatia"; its block or street becomes BLOCK_1, ...
  *   CNP              -> 13 fake digits
  *   emails, phones   -> person1@example.invalid, 0700xxxxxx
  *   long references  -> digit runs of 10+ (not CNPs or phone numbers) get fake digits of the same length
@@ -127,6 +128,13 @@ public class Anonymize {
                 + "|SCOALA|LICEUL|GRADINITA|SPITALUL|CLINICA|CENTRUL|MEDICAL|HOSPITAL|ASIGURARI|INSURANCE|TRADING|SYSTEMS"
                 + "|SERVICES|SERV|GROUP|HOLDING|COMPANY|INTERNATIONAL|TREZORERIA|ADMINISTRATIA|ANAF|CNAS)\\b");
         private static final Pattern PERSON_LIKE = Pattern.compile("[\\p{L}'-]+(?:[ .][\\p{L}'-]+){1,4}");
+        /**
+         * An owners' association says where the user lives: its block's code or street goes, "Asociatia" stays (housing).
+         * One without a digit or "proprietari" / "locatari" is a charity or a club and is kept.
+         */
+        private static final Pattern ASSOCIATION = Pattern.compile(
+                "(?i)(\\b(?:beneficiar|ordonator|pl[aAăĂ]titor|payee|payer)[ \\t]*:[ \\t]*(?:asocia[tTțȚţŢ]i[aAeE]|asoc\\.?)[ \\t]+)([^,;\"\\t\\r\\n]+)");
+        private static final Pattern HOME = Pattern.compile("(?i).*(?:\\d|proprietari|locatari).*");
         /** "Ana": how people name those they pay often. Also a brand's shape, so the well-known ones are listed. */
         private static final Pattern ONE_WORD = Pattern.compile("\\p{L}[\\p{L}'-]{2,}");
         private static final Set<String> BRANDS = Set.of(("KAUFLAND LIDL CARREFOUR AUCHAN PROFI PENNY MEGAIMAGE SELGROS METRO CORA STARBUCKS "
@@ -171,6 +179,7 @@ public class Anonymize {
         private final List<String> keptCounterparties = new ArrayList<>();
         /** A name as written, with codes ("Ana Pop B2-A9") or a final dot: folded, to the name without them. */
         private final Map<String, String> writtenAs = new HashMap<>();
+        private final Map<String, String> blockOf = new HashMap<>();
         private final Set<String> oneWord = new HashSet<>();
         /** The highest PERSON_n and NOTE_n already in the file, from an earlier run: new ones continue after them. */
         private int persons;
@@ -196,6 +205,12 @@ public class Anonymize {
                     names.add(0, name);
                 }
             }
+            int blocks = highest(s, "BLOCK_");
+            s = replace(s, ASSOCIATION, "association", m -> {
+                String value = m.group(2).strip();
+                return value.matches("BLOCK_\\d+") || !HOME.matcher(value).matches() ? null
+                        : m.group(1) + blockOf.computeIfAbsent(fold(value), k -> "BLOCK_" + (blocks + blockOf.size() + 1));
+            });
             // Counterparty fields: people are replaced like listed names; organisations are kept and reported.
             Matcher f = NAME_FIELD.matcher(s);
             while (f.find()) {
@@ -205,7 +220,7 @@ public class Anonymize {
                 }
                 String written = value.replaceFirst("/.*", "").strip(); // "Ana Pop/70829": a reference follows
                 String person = person(written);
-                if (person != null && !ORGANISATION.matcher(value.replace(".", "")).find()) {
+                if (person != null && !ORGANISATION.matcher(fold(value).replace(".", "")).find()) {
                     if (names.stream().noneMatch(n -> n.equalsIgnoreCase(person))) {
                         names.add(person);
                         detectedNames++;
@@ -226,7 +241,7 @@ public class Anonymize {
                 for (String cell : sig.group(1).split("[,;\\t]")) {
                     String value = cell.replace("\"", "").strip();
                     if (!value.isEmpty() && !value.matches("PERSON_\\d+") && PERSON_LIKE.matcher(value).matches()
-                            && !ORGANISATION.matcher(value.replace(".", "")).find()
+                            && !ORGANISATION.matcher(fold(value).replace(".", "")).find()
                             && names.stream().noneMatch(n -> n.equalsIgnoreCase(value))) {
                         names.add(value);
                         detectedNames++;

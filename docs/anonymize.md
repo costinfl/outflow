@@ -39,6 +39,7 @@ the command-line tool for the same seed and names, so both can be mixed across e
 | Card numbers (Luhn-valid) and the 4 digits next to masks / "card" | fake digits |
 | Account holder, names from `--names`, people in Beneficiar / Ordonator / Plătitor fields, and the bank officers who sign each page (ING: the line above "Şef Serviciu …") | `PERSON_1`, `PERSON_2`, … |
 | Free-text memos people type (Detalii / Details / Mesaj / Message / Explicatii), whole value; the bank's own "Suma tranzactiei: 5.95 RON" is kept | `NOTE_1`, `NOTE_2`, … (same text → same note) |
+| The block or street of an owners' association in those fields ("Asociatia" + a code, or "… de proprietari …"); charities are kept | `Asociatia BLOCK_1`, … |
 | Lines where such a note wraps (no `Key:` label, ING) | blanked |
 | CNP (valid checksum) | 13 fake digits |
 | Emails, Romanian mobile numbers | `person1@example.invalid`, `0700…` |

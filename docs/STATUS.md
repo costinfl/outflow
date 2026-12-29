@@ -36,8 +36,9 @@ repository: none of the missed names or apartment codes is left, and both tools 
   a "/reference" after the name. A one-word name is left alone inside shop names. Longest names are replaced first.
 - **Running it again** on an anonymized file numbers new people and notes after the ones there, so nobody shares a number.
 - **Tests:** a shared golden file (`ing-names`), and a check that today's rules find nobody new in the real sample.
-- **Known limits:** a shop paid by transfer under one word not in the brand list becomes a person; a building's owners'
-  association keeps its name (it is listed in the report).
+- **Known limits:** a shop paid by transfer under one word not in the brand list becomes a person; an owners'
+  association named without a digit, "proprietari" or "locatari" is kept as a charity would be (listed in the report).
+- **Owners' associations** become "Asociatia BLOCK_n"; the real sample's was replaced too (it named the user's building).
 
 ## CP9.4 — done
 

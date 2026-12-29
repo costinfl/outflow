@@ -55,6 +55,13 @@ const NAME_FIELD =
 const ORGANISATION =
   /\b(?:SRL|SA|SCS|SNC|SCA|LTD|LIMITED|GMBH|AG|BV|NV|INC|LLC|PLC|SAS|SPA|IFN|BANK|BANCA|ROMANIA|ASOCIATIA|FUNDATIA|PRIMARIA|DIRECTIA|MINISTERUL|UNIVERSITATEA|SCOALA|LICEUL|GRADINITA|SPITALUL|CLINICA|CENTRUL|MEDICAL|HOSPITAL|ASIGURARI|INSURANCE|TRADING|SYSTEMS|SERVICES|SERV|GROUP|HOLDING|COMPANY|INTERNATIONAL|TREZORERIA|ADMINISTRATIA|ANAF|CNAS)\b/i
 const PERSON_LIKE = /^[\p{L}'-]+(?:[ .][\p{L}'-]+){1,4}$/u
+/**
+ * An owners' association says where the user lives: its block's code or street goes, "Asociatia" stays (housing).
+ * One without a digit or "proprietari" / "locatari" is a charity or a club and is kept.
+ */
+const ASSOCIATION =
+  /(\b(?:beneficiar|ordonator|pl[aAăĂ]titor|payee|payer)[ \t]*:[ \t]*(?:asocia[tTțȚţŢ]i[aAeE]|asoc\.?)[ \t]+)([^,;"\t\r\n]+)/gi
+const HOME = /\d|proprietari|locatari/i
 /** "Ana": how people name those they pay often. Also a brand's shape, so the well-known ones are listed. */
 const ONE_WORD = /^\p{L}[\p{L}'-]{2,}$/u
 const BRANDS = new Set(
@@ -224,6 +231,7 @@ class Anonymizer {
   readonly keptCounterparties: string[] = []
   /** A name as written, with codes ("Ana Pop B2-A9") or a final dot: folded, to the name without them. */
   private readonly writtenAs = new Map<string, string>()
+  private readonly blockOf = new Map<string, string>()
   private readonly oneWord = new Set<string>()
   detectedNames = 0
   private readonly names: string[]
@@ -298,13 +306,21 @@ class Anonymizer {
         this.names.unshift(name)
       }
     }
+    const blocks = highest(s, 'BLOCK_')
+    s = await this.replace(s, ASSOCIATION, 'association', (m) => {
+      const value = strip(m[2]!)
+      if (/^BLOCK_\d+$/.test(value) || !HOME.test(value)) return null
+      const k = fold(value)
+      if (!this.blockOf.has(k)) this.blockOf.set(k, `BLOCK_${blocks + this.blockOf.size + 1}`)
+      return m[1]! + this.blockOf.get(k)!
+    })
     // Counterparty fields: people are replaced like listed names; organisations are kept and reported.
     for (const f of s.matchAll(NAME_FIELD)) {
       const value = strip(f[1]!)
       if (!value || /^PERSON_\d+(?:\/.*)?$/.test(value)) continue
       const written = strip(value.replace(/\/.*/, '')) // "Ana Pop/70829": a reference follows
       const who = person(written)
-      if (who !== null && !ORGANISATION.test(value.replace(/\./g, ''))) {
+      if (who !== null && !ORGANISATION.test(fold(value).replace(/\./g, ''))) {
         if (!this.names.some((n) => n.toLowerCase() === who.toLowerCase())) {
           this.names.push(who)
           this.detectedNames++
@@ -326,7 +342,7 @@ class Anonymizer {
           value &&
           !/^PERSON_\d+$/.test(value) &&
           PERSON_LIKE.test(value) &&
-          !ORGANISATION.test(value.replace(/\./g, '')) &&
+          !ORGANISATION.test(fold(value).replace(/\./g, '')) &&
           !this.names.some((n) => n.toLowerCase() === value.toLowerCase())
         ) {
           this.names.push(value)
