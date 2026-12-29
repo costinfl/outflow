@@ -103,5 +103,7 @@ public record MonthSummary(
     public record Rest(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long spentMinor,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int sharePct,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int categoryCount) {}
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int categoryCount,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The categories not in the top, largest first")
+            List<CategorySpend> categories) {}
 }

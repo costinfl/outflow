@@ -1532,6 +1532,13 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "rest" : {
+            "description" : "Those categories, largest first",
+            "items" : {
+              "$ref" : "#/components/schemas/PeriodCategory"
+            },
+            "type" : "array"
+          },
           "restCount" : {
             "format" : "int32",
             "type" : "integer"
@@ -1571,7 +1578,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "categories", "currency", "from", "incomeMinor", "leftMinor", "marks", "recurringMinor", "restCount", "restMinor", "spentMinor", "to", "transfersInMinor", "transfersOutMinor", "unidentifiedInMinor", "variableMinor" ],
+        "required" : [ "categories", "currency", "from", "incomeMinor", "leftMinor", "marks", "recurringMinor", "rest", "restCount", "restMinor", "spentMinor", "to", "transfersInMinor", "transfersOutMinor", "unidentifiedInMinor", "variableMinor" ],
         "type" : "object"
       },
       "RecurringAmount" : {
@@ -1722,6 +1729,13 @@
       },
       "Rest" : {
         "properties" : {
+          "categories" : {
+            "description" : "The categories not in the top, largest first",
+            "items" : {
+              "$ref" : "#/components/schemas/CategorySpend"
+            },
+            "type" : "array"
+          },
           "categoryCount" : {
             "format" : "int32",
             "type" : "integer"
@@ -1735,7 +1749,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "categoryCount", "sharePct", "spentMinor" ],
+        "required" : [ "categories", "categoryCount", "sharePct", "spentMinor" ],
         "type" : "object"
       },
       "ReviewCard" : {

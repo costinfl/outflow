@@ -856,7 +856,7 @@ function MerchantCard({
   const hasReceived = (card.receivedCount ?? 0) > 0
   const both = hasSent && hasReceived
   const money = (minor: number | undefined) => formatMoney(minor ?? 0, card.currency)
-  const transfer = categories.find((c) => c.kind === 'TRANSFER')
+  const transfer = categories.find((c) => c.code === 'TRANSFER')
 
   const post = (categoryId: number, direction?: Direction) =>
     api.POST('/api/review/merchants/{merchantId}/category', {

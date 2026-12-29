@@ -35,9 +35,11 @@ export const fixtures: { [P in GetPath]: Fixture<GetResponse<P>> } = {
     { id: 11, code: 'SHOPPING', name: 'Shopping', kind: 'SPEND' },
     { id: 12, code: 'TRAVEL', name: 'Travel', kind: 'SPEND' },
     { id: 13, code: 'EDUCATION', name: 'Education', kind: 'SPEND' },
+    { id: 20, code: 'DONATIONS', name: 'Donations', kind: 'SPEND' },
     { id: 14, code: 'FEES', name: 'Fees & interest', kind: 'SPEND' },
     { id: 19, code: 'INSURANCE', name: 'Insurance', kind: 'SPEND' },
     { id: 15, code: 'INCOME', name: 'Income', kind: 'INCOME' },
+    { id: 21, code: 'SAVINGS', name: 'Savings', kind: 'TRANSFER' },
     { id: 16, code: 'TRANSFER', name: 'Transfer', kind: 'TRANSFER' },
     { id: 17, code: 'CASH', name: 'Cash withdrawal', kind: 'SPEND' },
     { id: 18, code: 'OTHER', name: 'Other', kind: 'SPEND' },
@@ -180,7 +182,7 @@ function noData(month: string): MonthSummary {
   return {
     month, currency: 'RON', spentMinor: 0, baselineMonths: 0, incomeMinor: 0, netMinor: 0, accuracyPct: 0,
     categorizedPct: 0, uncategorizedMinor: 0, uncategorizedCount: 0, categories: [],
-    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0 }, committed: { monthlyMinor: 0, count: 0, incomeMonthlyMinor: 0, incomeCount: 0 }, availableMonths: [],
+    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0, categories: [] }, committed: { monthlyMinor: 0, count: 0, incomeMonthlyMinor: 0, incomeCount: 0 }, availableMonths: [],
     months: 1, periodFrom: month, monthsWithData: 0, reviewedPct: 0, currencies: [],
   }
 }
@@ -205,7 +207,7 @@ function groceriesOnly(month: string, spentMinor: number, baseline: number[]): M
     categories: [
       { categoryId: 1, code: 'GROCERIES', name: 'Groceries', spentMinor, sharePct: 100, usualMinor: average ?? 0, deltaPct: delta, transactionCount: 1 },
     ],
-    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0 },
+    rest: { spentMinor: 0, sharePct: 0, categoryCount: 0, categories: [] },
     committed: demoCommitted(month, spentMinor),
     availableMonths: MONTHS,
     months: 1,
@@ -241,7 +243,16 @@ const demoMonths: Record<string, MonthSummary> = {
       { categoryId: 11, code: 'SHOPPING', name: 'Shopping', spentMinor: 12000, sharePct: 9, usualMinor: 0, transactionCount: 1 },
       { categoryId: 2, code: 'RESTAURANTS', name: 'Restaurants & cafés', spentMinor: 10000, sharePct: 8, usualMinor: 0, transactionCount: 1 },
     ],
-    rest: { spentMinor: 16999, sharePct: 13, categoryCount: 3 },
+    rest: {
+      spentMinor: 16999,
+      sharePct: 13,
+      categoryCount: 3,
+      categories: [
+        { categoryId: 3, code: 'TRANSPORT', name: 'Transport', spentMinor: 8000, sharePct: 6, usualMinor: 0, transactionCount: 1 },
+        { categoryId: 10, code: 'SUBSCRIPTIONS', name: 'Subscriptions & software', spentMinor: 4999, sharePct: 4, usualMinor: 0, transactionCount: 1 },
+        { name: 'Uncategorized', spentMinor: 4000, sharePct: 3, usualMinor: 0, transactionCount: 1 },
+      ],
+    },
     committed: demoCommitted('2026-03', 130000),
     availableMonths: ['2025-12', '2026-01', '2026-02', '2026-03'],
     months: 1,
@@ -309,7 +320,7 @@ function lastThreeMonths(month: string): MonthSummary {
     uncategorizedMinor: total(window, (s) => s.uncategorizedMinor),
     uncategorizedCount: total(window, (s) => s.uncategorizedCount),
     categories,
-    rest: { spentMinor: rest, sharePct: spent ? Math.round((rest * 100) / spent) : 0, categoryCount: last.rest.categoryCount },
+    rest: { spentMinor: rest, sharePct: spent ? Math.round((rest * 100) / spent) : 0, categoryCount: last.rest.categoryCount, categories: last.rest.categories },
     committed: demoCommitted(month, perMonth),
     months: 3,
     periodFrom: shiftMonth(month, -2),

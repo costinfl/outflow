@@ -25,6 +25,8 @@ public record PeriodStats(
         List<PeriodCategory> categories,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Spent in the categories not listed") long restMinor,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int restCount,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Those categories, largest first")
+        List<PeriodCategory> rest,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Money with each of the user's marks, already in "
                 + "the figures above where it is spending or income; own-account transfers are not here")
         List<PeriodMark> marks) {

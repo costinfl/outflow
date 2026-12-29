@@ -1624,6 +1624,8 @@ export interface components {
              * @description Spent on confirmed or ended recurring payments
              */
             recurringMinor: number;
+            /** @description Those categories, largest first */
+            rest: components["schemas"]["PeriodCategory"][];
             /** Format: int32 */
             restCount: number;
             /**
@@ -1738,6 +1740,8 @@ export interface components {
             transactionId: number;
         };
         Rest: {
+            /** @description The categories not in the top, largest first */
+            categories: components["schemas"]["CategorySpend"][];
             /** Format: int32 */
             categoryCount: number;
             /** Format: int32 */

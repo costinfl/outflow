@@ -95,9 +95,9 @@ class TransferServiceTest {
             assertThat(out.get("transfer_account_id")).isEqualTo(savings);
             assertThat(in.get("transfer_account_id")).isEqualTo(main);
             assertThat(out.get("transfer_pair_id")).isEqualTo(in.get("transfer_pair_id"));
-            assertThat(out.get("code")).isEqualTo("TRANSFER");
+            assertThat(out.get("code")).isEqualTo("SAVINGS");
             assertThat(out.get("category_source")).isEqualTo("SYSTEM");
-            assertThat(in.get("code")).isEqualTo("TRANSFER");
+            assertThat(in.get("code")).isEqualTo("SAVINGS");
             assertThat(jdbc.queryForMap("SELECT method, business_days FROM transfer_pair"))
                     .containsEntry("method", "AMOUNT_DATE").containsEntry("business_days", 3);
             assertThat(insights.month(YearMonth.of(2026, 3), "RON").spentMinor()).isZero();
@@ -171,7 +171,7 @@ class TransferServiceTest {
             var out = tx(main, "2026-03-06");
             assertThat(out.get("transfer_state")).isEqualTo("PROVISIONAL");
             assertThat(out.get("transfer_account_id")).isEqualTo(savings);
-            assertThat(out.get("code")).isEqualTo("TRANSFER");
+            assertThat(out.get("code")).isEqualTo("SAVINGS");
             assertThat(insights.month(YearMonth.of(2026, 3), "RON").spentMinor()).isZero();
 
             load(savings, "2026-03-09,INCASARE,250.00");
@@ -211,7 +211,7 @@ class TransferServiceTest {
 
             categories.categorizeAll();
 
-            assertThat(tx(main, "2026-03-06")).containsEntry("code", "TRANSFER").containsEntry("category_source", "SYSTEM");
+            assertThat(tx(main, "2026-03-06")).containsEntry("code", "SAVINGS").containsEntry("category_source", "SYSTEM");
         }
     }
 

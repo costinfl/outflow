@@ -89,9 +89,9 @@ export function CalendarPage() {
   const coming = useKept(expectedState) ?? NOTHING
   const data: Days | null = c?.firstDay && c.lastDay ? { from: c.firstDay, to: c.lastDay } : null
   const latest = data?.to.slice(0, 7)
-  const reach: Days | null = c && data ? shownDays(data, coming, c.payDays) : null
+  const reach: Days | null = c && data ? shownDays(data, c.payDays) : null
   const until = reach?.to ?? ''
-  // The calendar ends with the next pay period, and so does what is expected in it.
+  // What is expected ends where the calendar does.
   const expected = useMemo(() => coming.filter((e) => e.date <= until), [coming, until])
   // Each month gets the same list while nothing changed, so scrolling does not redraw it.
   const expectedByMonth = useMemo(() => {

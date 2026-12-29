@@ -16,6 +16,7 @@ const CATEGORIES: Record<number, { code: string; name: string; kind: 'SPEND' | '
   11: { code: 'SHOPPING', name: 'Shopping', kind: 'SPEND' },
   15: { code: 'INCOME', name: 'Income', kind: 'INCOME' },
   16: { code: 'TRANSFER', name: 'Transfer', kind: 'TRANSFER' },
+  21: { code: 'SAVINGS', name: 'Savings', kind: 'TRANSFER' },
 }
 
 // [date, merchant id, merchant key, display name, amount minor, category id | null, bank text]
@@ -34,7 +35,7 @@ const ROWS: [string, number, string, string, number, number | null, string][] = 
   ['2026-03-08', 7, 'ENEL', 'Enel', -21001, 5, 'ENEL ENERGIE FACTURA 1'],
   ['2026-03-11', 8, 'ZZ WIDGETS', 'Zz Widgets', -4000, null, 'CUMPARARE POS ZZ WIDGETS'],
   ['2026-03-10', 9, 'SALARIU ACME SRL', 'Salariu Acme Srl', 500000, 15, 'INCASARE SALARIU ACME SRL'],
-  ['2026-03-12', 10, 'CONT ECONOMII', 'Cont Economii', -100000, 16, 'TRANSFER CATRE CONT ECONOMII'],
+  ['2026-03-12', 10, 'CONT ECONOMII', 'Cont Economii', -100000, 21, 'TRANSFER CATRE CONT ECONOMII'],
   ['2026-03-13', 11, 'ZZ INFLOW', 'Zz Inflow', 3000, null, 'INCASARE ZZ INFLOW'],
 ]
 
@@ -225,6 +226,7 @@ export function demoStats(url: URL): GetResponse<'/api/calendar/stats'> {
     categories: ranked.slice(0, 5),
     restMinor: rest.reduce((s, c) => s + c.spentMinor, 0),
     restCount: rest.length,
+    rest,
     marks: [{ markId: 4, outMinor: -total({ mark: '4', direction: 'OUT' }).totalMinor || 0, inMinor: total({ mark: '4', direction: 'IN' }).totalMinor }],
   }
 }

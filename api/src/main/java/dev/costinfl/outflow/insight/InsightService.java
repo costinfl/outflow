@@ -177,7 +177,7 @@ public class InsightService {
                 ratioPct(new BigDecimal(trust.get("categorized").toString()), total),
                 uncategorized.map(CategorySpend::spentMinor).orElse(0L),
                 uncategorized.map(CategorySpend::transactionCount).orElse(0),
-                top, new Rest(restSpent, pct(restSpent, spent), restRows.size()),
+                top, new Rest(restSpent, pct(restSpent, spent), restRows.size(), restRows),
                 new Committed(committed.monthlyMinor(), committed.countedCount(),
                         spentPerMonth == 0 ? null : pct(committed.monthlyMinor(), spentPerMonth),
                         committed.incomeMonthlyMinor(), (int) committed.groups().stream()
@@ -237,7 +237,7 @@ public class InsightService {
                 sum(Scope.OWN_TRANSFER + " AND " + Scope.OUT, range, slice, "-" + Scope.MINE),
                 sum(Scope.OWN_TRANSFER + " AND " + Scope.IN, range, slice, Scope.MINE),
                 ranked.stream().limit(TOP).toList(),
-                rest.stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum(), rest.size(),
+                rest.stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum(), rest.size(), rest,
                 marks(range, slice));
     }
 

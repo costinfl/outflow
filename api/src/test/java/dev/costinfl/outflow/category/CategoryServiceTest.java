@@ -50,17 +50,17 @@ class CategoryServiceTest {
 
     @Test
     void seededTreeHasTheDesignCategoriesWithKinds() {
-        // DESIGN's 18 seeds plus Insurance (V12, decided in spec question 27)
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM category", Long.class)).isEqualTo(19);
+        // DESIGN's 18 seeds plus Insurance (V12, decided in spec question 27), Donations and Savings (V25, asked for by the user)
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM category", Long.class)).isEqualTo(21);
         assertThat(jdbc.queryForObject("SELECT kind FROM category WHERE code = 'INSURANCE'", String.class)).isEqualTo("SPEND");
         assertThat(jdbc.queryForList("SELECT code FROM category WHERE kind <> 'SPEND' ORDER BY code", String.class))
-                .containsExactly("INCOME", "TRANSFER");
+                .containsExactly("INCOME", "SAVINGS", "TRANSFER");
     }
 
     @Test
     void uploadsAreCategorizedByKeywordsOnTheSamples() {
         assertThat(categoryByMerchant()).isEqualTo(Map.ofEntries(
-                Map.entry("BOLT", "TRANSPORT/KEYWORD"), Map.entry("CONT ECONOMII", "TRANSFER/KEYWORD"),
+                Map.entry("BOLT", "TRANSPORT/KEYWORD"), Map.entry("CONT ECONOMII", "SAVINGS/KEYWORD"),
                 Map.entry("ENEL", "UTILITIES/KEYWORD"), Map.entry("KAUFLAND", "GROCERIES/KEYWORD"),
                 Map.entry("LIDL", "GROCERIES/KEYWORD"), Map.entry("NETFLIX", "SUBSCRIPTIONS/KEYWORD"),
                 Map.entry("ORANGE", "TELECOM/KEYWORD"), Map.entry("RENT PROPRIETAR", "HOUSING/KEYWORD"),

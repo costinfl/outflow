@@ -4,10 +4,44 @@ _Resume entrypoint. Updated at every checkpoint._
 
 | | |
 | --- | --- |
-| Milestone | M8 merged to `main` (PR #23); post-plan work on real data |
-| Last completed | **CP8.7** — suggestions judged by the statements |
-| Next | PR to `main` open, waiting for the user to merge; then "What is left" below (Revolut export and the savings export are awaited from the user) |
+| Milestone | **M9** — what using the app on the real accounts showed (December 2026 exports) |
+| Last completed | **CP9.1** — quick fixes: calendar reach, Donations and Savings, shop names, smaller categories on Home |
+| Next | **CP9.2** — the user's accounts: bank + last 4 digits, naming them, pairing the transfers left (then CP9.3–9.5) |
 | Branch | `claude/outflow-project-setup-vbwx3f` (`main` + post-plan work) |
+
+## M9 — using it on the real accounts
+
+The user sent main and savings exports of 28 December 2026. **They are not in the repository and must not be:** the main
+one still holds a first name and a full name the anonymizer missed (CP9.5). Decided with the user:
+- Accounts are told apart by bank, last 4 digits and a name the user gives. Full IBANs stay out (the rule holds).
+- A "Search the web" link for shops, only when tapped: the shop's name and city, never amounts, dates or people.
+
+- CP9.1 quick fixes (done).
+- CP9.2 accounts: learn an account's own IBAN from its pairs, so transfers confirmed by IBAN need no question (43 savings
+  transfers unpaired, 20 of them asked; their equal amounts are interchangeable); show and name counterpart accounts;
+  the user's own name covers savings, Round Up, Revolut and BCR (the credit): one merchant per account instead.
+- CP9.3 savings view: Home and the calendar say something useful for a savings account (its transfers are not spending, so
+  Home is empty today); standing transfers among the upcoming payments.
+- CP9.4 shops: rename a shop; look one up.
+- CP9.5 anonymizer: one-word names, and names followed by codes, in Beneficiar / Ordonator.
+- Later, when the user sends them: Revolut and BCR.
+
+## CP9.1 — done
+
+548 backend tests green (4 new), 44 web; typecheck, build and demo build green. Checked in Chromium on both new exports.
+
+- **Calendar:** always reaches the end of the month after the last transaction, rounded up to a pay period
+  (`shownDays`). Before, accepting pay days cut it short: with 10, 25 and 31 January went from 45 upcoming payments to 12;
+  a savings account had no January at all. Interest is no longer suggested as a pay day (below a tenth of the largest
+  monthly income).
+- **Categories (V25):** Donations (spending) and Savings (like Transfer: neither spending nor income). Own-account
+  transfers to or from a SAVINGS account, Round Up and deposits are Savings. This goes beyond DESIGN's seed list.
+- **Home:** the smaller categories open in place as "N more categories". The old "Other (N categories)" read like the
+  category Other and opened all spending. The calendar's panel does the same.
+- **Shop names:** `DRM …` is Dr. Max (Health), `NTP*shop` is the shop (NTP is Netopia, the card processor), Dante
+  International is eMAG. A category rule the user made for a merged branch gives way to the shop's; single edits stay.
+- **After an update** (`ingest/DerivationRefresh`): names, categories and transfers are recomputed once at start when their
+  rules changed. Raise `VERSION` with every such change.
 
 ## M8 — calendar view (approved plan)
 

@@ -150,10 +150,11 @@ class CategoryControllerTest {
     void categoriesAreListedInOrder() {
         var list = http.getForObject("/api/categories", Category[].class);
 
-        assertThat(list).hasSize(19); // DESIGN's 18 + Insurance (V12, spec question 27)
+        assertThat(list).hasSize(21); // DESIGN's 18 + Insurance (V12, spec question 27) + Donations and Savings (V25)
         assertThat(list[0].code()).isEqualTo("GROCERIES");
-        assertThat(list[13].code()).isEqualTo("FEES");
-        assertThat(list[14].code()).isEqualTo("INSURANCE");
-        assertThat(list[15].kind()).isEqualTo(Category.Kind.INCOME);
+        assertThat(list[13].code()).isEqualTo("DONATIONS");
+        assertThat(list[14].code()).isEqualTo("FEES");
+        assertThat(list[15].code()).isEqualTo("INSURANCE");
+        assertThat(list[16].kind()).isEqualTo(Category.Kind.INCOME);
     }
 }

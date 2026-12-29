@@ -143,6 +143,8 @@ class CalendarStatsTest {
                     var rows = list(q + "&scope=SPEND&" + (c.categoryId() == null ? "uncategorized=true" : "category=" + c.categoryId()));
                     assertThat(rows.totalMinor()).as(c.name() + " " + q).isEqualTo(c.spentMinor());
                 }
+                assertThat(s.rest().stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum()).isEqualTo(s.restMinor());
+                assertThat(s.rest()).hasSize(s.restCount());
                 assertThat(s.categories().stream().mapToLong(PeriodStats.PeriodCategory::spentMinor).sum() + s.restMinor())
                         .as("categories add up " + q).isEqualTo(s.spentMinor());
             }
@@ -210,6 +212,24 @@ class CalendarStatsTest {
 
         assertThat(setPayDays("[]").getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(calendar("").payDays()).isEmpty();
+    }
+
+    @Test
+    void interestIsNobodysPayDay() throws Exception {
+        load(savings, """
+                Date,Description,Amount,Currency
+                2026-01-31,ACTUALIZARE SALARIU DOBANDA,10.00,RON
+                2026-02-28,ACTUALIZARE SALARIU DOBANDA,11.00,RON
+                2026-03-31,ACTUALIZARE SALARIU DOBANDA,10.50,RON
+                2026-04-30,ACTUALIZARE SALARIU DOBANDA,10.80,RON
+                """);
+        for (var s : subscriptions.list()) {
+            // The salary too: the ledger has none after April, so the import above ended it.
+            if (s.accountId() == savings || s.name().startsWith("Salariu")) subscriptions.confirm(s.id(), Edits.NONE);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription WHERE account_id = ? AND direction = 'IN' AND state = 'CONFIRMED' AND cadence = 'MONTHLY'",
+                Integer.class, savings)).as("the interest is confirmed monthly income").isEqualTo(1);
+        assertThat(calendar("").suggestedPayDays()).as("only the salary's day").containsExactly(25);
     }
 
     @Test

@@ -84,7 +84,7 @@ export function HomePage() {
         }}
       />
       {/* Desktop: two columns, the answer and its breakdown side by side. */}
-      <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+      <div className="space-y-4 lg:grid lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-4 lg:space-y-0">
         <SpentBlock s={s} />
         <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
           <WhereItWentBlock s={s} />

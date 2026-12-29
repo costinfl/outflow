@@ -53,6 +53,7 @@ Pages (`.github/workflows/pages.yml`): demo build deployed on push to `main` and
 DB connection: env `OUTFLOW_DB_URL`, `OUTFLOW_DB_USER`, `OUTFLOW_DB_PASSWORD` (defaults: local `outflow`/`outflow`).
 IBAN HMAC key: `OUTFLOW_IBAN_HMAC_KEY` (base64, ≥ 32 bytes) or generated once into `$OUTFLOW_DATA_DIR/iban-hmac.key`
 (default `./data`, gitignored). Tests use a fixed key from `api/src/test/resources/config/application.yml`.
+After changing merchant, category or transfer rules (seeds too), raise `DerivationRefresh.VERSION`: existing data is recomputed at start.
 Pipeline per upload (one DB transaction): parse → import → `UploadService.derive()`: `MerchantService.assignMissing` →
 `SoftMatchService.matchAll` (pending rows superseded by their posted version) → `CategoryService.categorizeAll` →
 `TransferService.pairAll` (recomputes own-account transfer pairs) → `SubscriptionService.refreshNow` (also after

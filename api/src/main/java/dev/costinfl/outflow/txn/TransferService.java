@@ -207,6 +207,7 @@ public class TransferService {
         if (dissolved) {
             categories.categorizeAll(); // what is no longer a transfer gets its ordinary category back
         }
+        categorizeSavings();
         return new Result(pairs, provisional);
     }
 
@@ -363,6 +364,20 @@ public class TransferService {
 
     private static String source(Edge e) {
         return e.user() ? "USER" : "AUTO";
+    }
+
+    /**
+     * Money to or from an account of kind SAVINGS is Savings, not just Transfer (CP9.1). Set over all own-account
+     * transfers the user did not categorize, so it also follows a change of the account's kind.
+     */
+    private void categorizeSavings() {
+        jdbc.update("""
+                UPDATE transaction t SET category_id = w.id
+                FROM (SELECT x.id AS transaction_id, c.id
+                      FROM transaction x JOIN account a ON a.id = x.account_id JOIN account b ON b.id = x.transfer_account_id
+                      JOIN category c ON c.code = CASE WHEN 'SAVINGS' IN (a.kind, b.kind) THEN 'SAVINGS' ELSE 'TRANSFER' END
+                      WHERE x.transfer_state IS NOT NULL AND x.category_source = 'SYSTEM') w
+                WHERE t.id = w.transaction_id AND t.category_id IS DISTINCT FROM w.id""");
     }
 
     /** Category TRANSFER, source SYSTEM, unless the user categorized the transaction (then it already is a transfer). */

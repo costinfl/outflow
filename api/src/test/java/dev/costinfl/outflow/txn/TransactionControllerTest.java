@@ -72,6 +72,10 @@ class TransactionControllerTest {
             assertThat(rows.count()).isEqualTo(c.transactionCount());
         }
         assertThat(list("&scope=SPEND&uncategorized=true").totalMinor()).isEqualTo(home.uncategorizedMinor());
+        // CP9.1: the smaller categories are listed too, so none is only reachable through "all spending".
+        assertThat(home.rest().categories()).hasSize(home.rest().categoryCount()).isNotEmpty();
+        assertThat(home.rest().categories().stream().mapToLong(MonthSummary.CategorySpend::spentMinor).sum())
+                .isEqualTo(home.rest().spentMinor());
     }
 
     @Test
